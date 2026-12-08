@@ -1,0 +1,104 @@
+%% NOT CLASSIC — Modèle physique PostgreSQL (relations + tables principales)
+erDiagram
+    category ||--o{ product : classe
+    garment_type ||--o{ product : type
+    garment_type ||--|| size_guide : guide
+    product ||--|{ product_variant : decline
+    product ||--o{ product_media : illustre
+    product }o--o{ collection : "collection_product"
+    product_variant }o--|| color : couleur
+    product_variant }o--|| size : taille
+    product_variant ||--o{ stock_movement : trace
+    garment_type ||--o{ mockup_template : rendu
+    garment_type ||--o{ print_zone : zones
+    garment_type }o--o{ color : "garment_type_color"
+    design }o--o{ print_zone : "design_zone"
+    customization }o--|| garment_type : base
+    customization }o--|| color : couleur
+    customization ||--|{ design_placement : contient
+    design_placement }o--|| design : utilise
+    design_placement }o--|| print_zone : sur
+    app_user ||--o{ address : possede
+    app_user ||--o{ customization : sauvegarde
+    app_user |o--o{ customer_order : passe
+    cart ||--o{ cart_item : contient
+    cart_item }o--o| product_variant : standard
+    cart_item }o--o| customization : perso
+    customer_order ||--|{ order_item : contient
+    order_item }o--o| product_variant : standard
+    order_item }o--o| customization : perso
+    customer_order ||--o{ payment : tentatives
+    customer_order }o--|| shipping_method : livraison
+    shipping_zone ||--o{ shipping_method : propose
+    customer_order ||--o| shipment : expedition
+    customer_order }o--o| promo_code : remise
+    customer_order ||--o{ supplier_order : fabrication
+    supplier_order }o--|| supplier : fournisseur
+    supplier_order ||--|{ supplier_order_item : lignes
+    supplier_order_item }o--|| order_item : ligne
+    customer_order ||--o{ notification : alertes
+    customer_order ||--o| community_join_event : adhesion
+
+    product {
+        bigint id PK
+        varchar slug UK
+        jsonb name
+        jsonb description
+        text composition
+        bigint base_price_minor
+        char currency
+        varchar status
+        bool exclusive
+        bigint category_id FK
+        bigint garment_type_id FK
+    }
+    product_variant {
+        bigint id PK
+        varchar sku UK
+        bigint product_id FK
+        bigint color_id FK
+        bigint size_id FK
+        bigint price_override_minor
+        int stock_quantity
+        int reserved_quantity
+        int version
+    }
+    customization {
+        uuid id PK
+        bigint garment_type_id FK
+        bigint color_id FK
+        bigint size_id FK
+        bigint user_id FK
+        varchar mannequin
+        varchar share_token UK
+        text preview_front_url
+        text preview_back_url
+        bigint computed_price_minor
+        bool locked
+    }
+    customer_order {
+        bigint id PK
+        varchar number UK
+        bigint user_id FK
+        varchar status
+        varchar email
+        varchar phone
+        jsonb shipping_address
+        bigint subtotal_minor
+        bigint shipping_fee_minor
+        bigint discount_minor
+        bigint total_minor
+        char currency
+        timestamptz created_at
+    }
+    payment {
+        bigint id PK
+        bigint order_id FK
+        varchar method
+        varchar provider
+        varchar provider_reference UK
+        bigint amount_minor
+        varchar status
+        jsonb raw_payload
+        timestamptz paid_at
+    }

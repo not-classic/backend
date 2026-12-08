@@ -1,0 +1,35 @@
+%% NOT CLASSIC — Séquence : composer dans le Custom Studio et ajouter au panier
+sequenceDiagram
+    autonumber
+    actor V as Visiteur
+    participant UI as React Studio
+    participant R as Moteur de rendu (Konva)
+    participant API as Spring API
+    participant DB as PostgreSQL
+    participant S3 as Stockage objet
+
+    V->>UI: Ouvre CUSTOM STUDIO
+    UI->>API: GET /api/v1/studio/garment-types
+    API->>DB: SELECT types actifs
+    API-->>UI: types[]
+    V->>UI: Choisit hoodie, femme, noir
+    UI->>API: GET /api/v1/studio/garment-types/{id}/config
+    API-->>UI: mockups, zones, couleurs, prix de base
+    UI->>R: Charge calques face + dos
+    V->>UI: Sélectionne un design + zone DOS
+    UI->>API: GET /api/v1/designs?zone=BACK
+    API-->>UI: designs[]
+    UI->>R: Place le design (clip sur la zone)
+    R-->>V: Rendu mis à jour (< 100 ms, local)
+    UI->>API: POST /api/v1/studio/quote {config}
+    API-->>UI: prix calculé
+    V->>UI: Taille L, ADD TO CART
+    UI->>R: Export PNG face + dos
+    UI->>API: POST /api/v1/customizations {config, previews}
+    API->>API: Valide zones, compatibilité, prix
+    API->>S3: Stocke les aperçus
+    API->>DB: INSERT customization + placements
+    API-->>UI: customizationId, prix
+    UI->>API: POST /api/v1/cart/items {customizationId, qty}
+    API->>DB: INSERT cart_item
+    API-->>UI: panier mis à jour

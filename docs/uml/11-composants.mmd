@@ -1,0 +1,43 @@
+%% NOT CLASSIC — Diagramme de composants (monolithe modulaire Spring Boot)
+flowchart LR
+    subgraph Client[Navigateur]
+        SPA[React SPA boutique]
+        STU[Module Custom Studio Konva]
+        ADM[React back-office /admin]
+    end
+    subgraph Edge[Bord]
+        CDN[CDN + cache images/vidéos]
+        RP[Reverse proxy Nginx / TLS]
+    end
+    subgraph Backend[Spring Boot API]
+        SEC[security : JWT, rôles]
+        CAT[catalog]
+        STD[studio]
+        CRT[cart]
+        ORD[ordering]
+        PAY[payment]
+        SHP[shipping]
+        PRM[promotion]
+        SUPM[supplier]
+        NOT[notification]
+        CMS[content : Mindset, settings]
+        STA[analytics]
+        MED[media]
+    end
+    DB[(PostgreSQL)]
+    OBJ[(Stockage objet S3)]
+    PSPBF[Agrégateur Mobile Money]
+    PSPINT[Stripe]
+    MAIL[Service e-mail]
+    WA[WhatsApp groupe]
+
+    SPA & STU & ADM --> RP --> SEC
+    SPA & STU --> CDN --> OBJ
+    SEC --> CAT & STD & CRT & ORD & CMS & STA
+    ORD --> PAY & SHP & PRM
+    ORD -. OrderPaidEvent .-> NOT & SUPM & STA
+    PAY --> PSPBF & PSPINT
+    NOT --> MAIL
+    MED --> OBJ
+    CAT & STD & CRT & ORD & PAY & SHP & PRM & SUPM & NOT & CMS & STA --> DB
+    SPA -. lien d'invitation .-> WA

@@ -1,0 +1,18 @@
+%% NOT CLASSIC — Diagramme d'états : Commande
+stateDiagram-v2
+    [*] --> EN_ATTENTE_PAIEMENT : création au checkout
+    EN_ATTENTE_PAIEMENT --> PAYEE : paiement confirmé (webhook)
+    EN_ATTENTE_PAIEMENT --> CONFIRMEE : paiement à la livraison choisi
+    EN_ATTENTE_PAIEMENT --> ANNULEE : expiration 15 min / annulation client
+    PAYEE --> EN_PRODUCTION : transmise au fournisseur
+    CONFIRMEE --> EN_PRODUCTION : transmise au fournisseur
+    PAYEE --> EXPEDIEE : article standard en stock
+    CONFIRMEE --> EXPEDIEE : article standard en stock
+    EN_PRODUCTION --> PRETE : production reçue
+    PRETE --> EXPEDIEE : remise au transporteur
+    EXPEDIEE --> LIVREE : livraison confirmée
+    LIVREE --> [*]
+    PAYEE --> REMBOURSEE : annulation admin
+    LIVREE --> REMBOURSEE : retour accepté
+    ANNULEE --> [*]
+    REMBOURSEE --> [*]

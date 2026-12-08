@@ -1,0 +1,84 @@
+%% NOT CLASSIC — Diagramme de classes : Custom Studio
+%% Prix : computedPrice = garmentType.customBasePrice + somme(zone.extraPrice) + somme(design.extraPrice si premium)
+classDiagram
+    direction LR
+    class GarmentType {
+        +String code
+        +Money customBasePrice
+    }
+    class MockupTemplate {
+        +Long id
+        +Gender mannequin
+        +GarmentView view
+        +String baseLayerUrl
+        +String shadowLayerUrl
+        +String maskUrl
+    }
+    class PrintZone {
+        +Long id
+        +String code
+        +GarmentView view
+        +double x
+        +double y
+        +double width
+        +double height
+        +Money extraPrice
+    }
+    class Design {
+        +Long id
+        +String name
+        +String fileUrl
+        +String thumbnailUrl
+        +Set~String~ tags
+        +boolean premium
+        +Money extraPrice
+        +DesignStatus status
+    }
+    class Customization {
+        +UUID id
+        +Gender mannequin
+        +String shareToken
+        +String previewFrontUrl
+        +String previewBackUrl
+        +Money computedPrice
+        +boolean saved
+        +Instant createdAt
+        +computePrice() Money
+        +validate()
+    }
+    class DesignPlacement {
+        +Long id
+        +double scale
+        +double offsetX
+        +double offsetY
+        +double rotation
+    }
+    class Color {
+        +String hexCode
+    }
+    class Size {
+        +String label
+    }
+    class User
+    class Gender {
+        <<enumeration>>
+        MALE
+        FEMALE
+    }
+    class GarmentView {
+        <<enumeration>>
+        FRONT
+        BACK
+    }
+
+    GarmentType "1" *-- "*" MockupTemplate
+    GarmentType "1" *-- "*" PrintZone
+    GarmentType "*" -- "*" Color : couleurs disponibles
+    Design "*" -- "*" PrintZone : zones compatibles
+    Customization "*" --> "1" GarmentType
+    Customization "*" --> "1" Color
+    Customization "*" --> "0..1" Size
+    Customization "*" --> "0..1" User : propriétaire
+    Customization "1" *-- "1..*" DesignPlacement
+    DesignPlacement "*" --> "1" Design
+    DesignPlacement "*" --> "1" PrintZone

@@ -1,0 +1,100 @@
+%% NOT CLASSIC — Diagramme de classes : Catalogue
+classDiagram
+    direction LR
+    class Category {
+        +Long id
+        +String slug
+        +Map~Locale,String~ name
+        +Integer position
+    }
+    class Collection {
+        +Long id
+        +String slug
+        +Map~Locale,String~ name
+        +Map~Locale,String~ description
+        +CollectionType type
+        +LocalDate launchDate
+        +LocalDate endDate
+        +boolean featured
+    }
+    class Product {
+        +Long id
+        +String slug
+        +Map~Locale,String~ name
+        +Map~Locale,String~ description
+        +String composition
+        +String fabricDetails
+        +Money basePrice
+        +ProductStatus status
+        +boolean exclusive
+        +isAvailable() boolean
+    }
+    class ProductVariant {
+        +Long id
+        +String sku
+        +Money priceOverride
+        +int stockQuantity
+        +int lowStockThreshold
+        +effectivePrice() Money
+        +reserve(int qty)
+    }
+    class Color {
+        +Long id
+        +String name
+        +String hexCode
+    }
+    class Size {
+        +Long id
+        +String label
+        +int sortOrder
+    }
+    class GarmentType {
+        +Long id
+        +String code
+        +Map~Locale,String~ name
+        +Money customBasePrice
+        +boolean customizable
+    }
+    class SizeGuide {
+        +Long id
+        +JSON measurements
+    }
+    class ProductMedia {
+        +Long id
+        +String url
+        +MediaType type
+        +MediaView view
+        +int position
+        +String altText
+    }
+    class StockMovement {
+        +Long id
+        +int delta
+        +StockReason reason
+        +Instant createdAt
+    }
+    class CollectionType {
+        <<enumeration>>
+        STANDARD
+        LIMITED_EDITION
+        SPECIAL
+    }
+    class MediaView {
+        <<enumeration>>
+        FRONT
+        BACK
+        DETAIL
+        LIFESTYLE
+    }
+
+    Category "1" --> "*" Product
+    Collection "*" -- "*" Product
+    Product "*" --> "1" GarmentType
+    GarmentType "1" --> "1" SizeGuide
+    Product "1" *-- "*" ProductVariant
+    Product "1" *-- "*" ProductMedia
+    ProductVariant "*" --> "1" Color
+    ProductVariant "*" --> "1" Size
+    ProductVariant "1" *-- "*" StockMovement
+    Collection ..> CollectionType
+    ProductMedia ..> MediaView

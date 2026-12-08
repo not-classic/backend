@@ -1,0 +1,37 @@
+%% NOT CLASSIC — Diagramme d'activité : parcours d'achat
+flowchart TD
+    start([Début]) --> nav[Explorer accueil / boutique]
+    nav --> choix{Produit standard ou personnalisé ?}
+    choix -- Standard --> fiche[Fiche produit : taille, couleur]
+    choix -- Personnalisé --> studio[Custom Studio : type, mannequin, couleur, design, zone]
+    studio --> taille[Choisir la taille]
+    fiche --> stock{Variante en stock ?}
+    stock -- Non --> fiche
+    stock -- Oui --> panier[Ajouter au panier]
+    taille --> panier
+    panier --> encore{Continuer les achats ?}
+    encore -- Oui --> nav
+    encore -- Non --> verif[Vérifier le panier : quantités, tailles]
+    verif --> adresse[Saisir l'adresse de livraison]
+    adresse --> pays{Pays = Burkina Faso ?}
+    pays -- Oui --> livBF[Modes BF : retrait, coursier Ouaga, transport inter-villes]
+    pays -- Non --> livInt[Modes internationaux : DHL / La Poste]
+    livBF --> frais[Afficher frais + total]
+    livInt --> frais
+    frais --> promo{Code promo ?}
+    promo -- Oui --> appl[Appliquer et recalculer] --> cmd
+    promo -- Non --> cmd[Créer la commande]
+    cmd --> payBF{Pays = BF ?}
+    payBF -- Oui --> modeBF{Mode de paiement}
+    modeBF -- Mobile Money --> mm[Orange Money / Moov Money]
+    modeBF -- À la livraison --> cod[Commande CONFIRMEE]
+    payBF -- Non --> carte[Carte bancaire]
+    mm --> ok{Paiement réussi ?}
+    carte --> ok
+    ok -- Non --> retry[Proposer de réessayer] --> payBF
+    ok -- Oui --> conf[Page de confirmation : Welcome to NOT CLASSIC MINDSET]
+    cod --> conf
+    conf --> wa{Rejoindre le groupe WhatsApp ?}
+    wa -- Oui --> grp[Redirection vers le lien d'invitation]
+    wa -- Non --> fin([Fin])
+    grp --> fin

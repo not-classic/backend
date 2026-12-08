@@ -1,0 +1,12 @@
+%% NOT CLASSIC — Diagramme d'états : Paiement
+stateDiagram-v2
+    [*] --> INITIE
+    INITIE --> EN_ATTENTE : redirection vers le prestataire
+    EN_ATTENTE --> CONFIRME : webhook succès + vérification serveur
+    EN_ATTENTE --> ECHOUE : refus
+    EN_ATTENTE --> EXPIRE : délai dépassé
+    CONFIRME --> REMBOURSE : remboursement
+    ECHOUE --> [*]
+    EXPIRE --> [*]
+    CONFIRME --> [*]
+    REMBOURSE --> [*]

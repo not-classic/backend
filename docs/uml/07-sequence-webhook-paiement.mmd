@@ -1,0 +1,30 @@
+%% NOT CLASSIC — Séquence : webhook de paiement, notifications et transmission fournisseur
+sequenceDiagram
+    autonumber
+    participant PSP as Prestataire paiement
+    participant API as PaymentWebhookController
+    participant PS as PaymentService
+    participant OS as OrderService
+    participant DB as PostgreSQL
+    participant EV as Événements Spring
+    participant N as NotificationService
+    participant SUP as SupplierService
+
+    PSP->>API: POST /api/v1/webhooks/payments/{provider}
+    API->>PS: handle(payload, signature)
+    PS->>PS: Vérifie signature HMAC
+    PS->>DB: SELECT payment WHERE provider_ref FOR UPDATE
+    alt déjà traité
+        PS-->>API: 200 (idempotent)
+    else nouveau
+        PS->>PSP: Vérifie le statut (appel serveur à serveur)
+        PS->>DB: payment = CONFIRME
+        PS->>OS: markPaid(order)
+        OS->>DB: order = PAYEE, stock décrémenté, promo.usedCount++
+        OS->>EV: publish OrderPaidEvent
+        PS-->>API: 200
+    end
+    EV-)N: @TransactionalEventListener (après commit)
+    N->>N: E-mail client (+ lien WhatsApp)
+    N->>N: Alerte admin
+    EV-)SUP: Prépare SupplierOrder (BROUILLON)

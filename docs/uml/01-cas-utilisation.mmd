@@ -1,0 +1,52 @@
+%% NOT CLASSIC — Diagramme de cas d'utilisation
+flowchart LR
+    V(["Visiteur"])
+    C(["Client"])
+    A(["Administrateur"])
+    O(["Opérateur logistique"])
+    PSP[["Prestataire de paiement"]]
+    F[["Fournisseur"]]
+    N[["Service de notification"]]
+    C -. hérite .-> V
+
+    subgraph Boutique
+        UC1((Consulter l'accueil))
+        UC2((Parcourir le catalogue))
+        UC3((Consulter une fiche produit))
+        UC4((Lire la page Mindset))
+        UC5((Gérer le panier))
+    end
+    subgraph Studio[Custom Studio]
+        UC6((Personnaliser un vêtement))
+        UC7((Placer un design))
+        UC8((Sauvegarder une création))
+    end
+    subgraph Commande
+        UC9((Passer commande))
+        UC10((Payer))
+        UC11((Rejoindre NOT CLASSIC MINDSET))
+        UC12((Suivre sa commande))
+    end
+    subgraph BackOffice[Back-office]
+        UC13((Gérer le catalogue))
+        UC14((Gérer les designs))
+        UC15((Gérer les commandes))
+        UC16((Gérer stocks et promos))
+        UC17((Configurer le lien WhatsApp))
+        UC18((Consulter les statistiques))
+        UC19((Transmettre au fournisseur))
+        UC20((Expédier))
+    end
+
+    V --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6
+    UC6 -. include .-> UC7
+    UC8 -. extend .-> UC6
+    C --- UC8 & UC9 & UC12
+    UC9 -. include .-> UC10
+    UC11 -. extend .-> UC10
+    UC10 --- PSP
+    A --- UC13 & UC14 & UC15 & UC16 & UC17 & UC18
+    O --- UC15 & UC19 & UC20
+    UC19 --- F
+    UC10 --- N
+    UC20 --- N

@@ -1,0 +1,150 @@
+%% NOT CLASSIC — Diagramme de classes : Commande, paiement, livraison, communauté
+classDiagram
+    direction LR
+    class User {
+        +Long id
+        +String email
+        +String passwordHash
+        +String firstName
+        +String lastName
+        +String phone
+        +Role role
+        +Locale locale
+    }
+    class Address {
+        +Long id
+        +String fullName
+        +String phone
+        +String line1
+        +String city
+        +String region
+        +String countryCode
+        +String postalCode
+    }
+    class Cart {
+        +UUID id
+        +String sessionToken
+        +Instant updatedAt
+        +subtotal() Money
+    }
+    class CartItem {
+        +Long id
+        +int quantity
+        +Money unitPrice
+    }
+    class Order {
+        +Long id
+        +String number
+        +OrderStatus status
+        +String email
+        +String phone
+        +JSON shippingAddressSnapshot
+        +Money subtotal
+        +Money shippingFee
+        +Money discount
+        +Money total
+        +Currency currency
+        +Instant createdAt
+        +transitionTo(OrderStatus)
+    }
+    class OrderItem {
+        +Long id
+        +String productNameSnapshot
+        +String sizeLabel
+        +String colorName
+        +int quantity
+        +Money unitPrice
+    }
+    class Payment {
+        +Long id
+        +PaymentMethod method
+        +String provider
+        +String providerReference
+        +Money amount
+        +PaymentStatus status
+        +Instant paidAt
+    }
+    class ShippingZone {
+        +Long id
+        +String name
+        +Set~String~ countryCodes
+        +Set~String~ cities
+    }
+    class ShippingMethod {
+        +Long id
+        +String name
+        +Money fee
+        +Money freeAbove
+        +int minDays
+        +int maxDays
+        +boolean cashOnDelivery
+    }
+    class Shipment {
+        +Long id
+        +String carrier
+        +String trackingNumber
+        +ShipmentStatus status
+        +Instant shippedAt
+        +Instant deliveredAt
+    }
+    class PromoCode {
+        +Long id
+        +String code
+        +DiscountType type
+        +BigDecimal value
+        +Money minOrderAmount
+        +Instant validFrom
+        +Instant validUntil
+        +Integer maxUses
+        +int usedCount
+        +isApplicable(Order) boolean
+    }
+    class Supplier {
+        +Long id
+        +String name
+        +String contactEmail
+        +String contactPhone
+    }
+    class SupplierOrder {
+        +Long id
+        +SupplierOrderStatus status
+        +Instant sentAt
+        +Instant expectedAt
+    }
+    class Notification {
+        +Long id
+        +NotificationType type
+        +Channel channel
+        +String recipient
+        +DeliveryStatus status
+    }
+    class SiteSetting {
+        +String key
+        +String value
+    }
+    class CommunityJoinEvent {
+        +Long id
+        +Instant clickedAt
+    }
+    class ProductVariant
+    class Customization
+
+    User "1" *-- "*" Address
+    User "0..1" -- "*" Order
+    User "0..1" -- "0..1" Cart
+    Cart "1" *-- "*" CartItem
+    CartItem "*" --> "0..1" ProductVariant
+    CartItem "*" --> "0..1" Customization
+    Order "1" *-- "1..*" OrderItem
+    OrderItem "*" --> "0..1" ProductVariant
+    OrderItem "*" --> "0..1" Customization
+    Order "1" *-- "*" Payment
+    Order "*" --> "1" ShippingMethod
+    ShippingZone "1" *-- "*" ShippingMethod
+    Order "1" -- "0..1" Shipment
+    Order "*" --> "0..1" PromoCode
+    Order "1" -- "*" SupplierOrder
+    SupplierOrder "*" --> "1" Supplier
+    SupplierOrder "*" --> "1..*" OrderItem
+    Order "1" -- "*" Notification
+    Order "1" -- "0..1" CommunityJoinEvent

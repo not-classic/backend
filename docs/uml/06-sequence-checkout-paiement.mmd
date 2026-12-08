@@ -1,0 +1,31 @@
+%% NOT CLASSIC — Séquence : checkout et paiement Mobile Money / carte
+sequenceDiagram
+    autonumber
+    actor C as Client
+    participant UI as React Checkout
+    participant API as Spring API
+    participant DB as PostgreSQL
+    participant PSP as Prestataire paiement
+
+    C->>UI: Valide le panier
+    UI->>API: POST /api/v1/checkout/shipping-options {adresse}
+    API->>DB: Zone + méthodes selon pays/ville
+    API-->>UI: méthodes + frais
+    C->>UI: Choisit livraison, code promo
+    UI->>API: POST /api/v1/orders {cartId, adresse, méthode, promo}
+    API->>DB: Vérifie stock, recalcule totaux
+    API->>DB: INSERT order (EN_ATTENTE_PAIEMENT), réserve stock 15 min
+    API-->>UI: orderNumber, total, moyens de paiement du pays
+    C->>UI: Choisit Orange Money
+    UI->>API: POST /api/v1/orders/{n}/payments {method}
+    API->>PSP: Crée la transaction (montant, ref, returnUrl, notifyUrl)
+    PSP-->>API: paymentUrl
+    API->>DB: INSERT payment (EN_ATTENTE)
+    API-->>UI: paymentUrl
+    UI->>PSP: Redirection
+    C->>PSP: Valide sur son téléphone
+    PSP-->>UI: Retour returnUrl
+    loop toutes les 3 s jusqu'à statut final
+        UI->>API: GET /api/v1/orders/{n}/status
+        API-->>UI: statut
+    end

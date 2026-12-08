@@ -1,0 +1,15 @@
+%% NOT CLASSIC — Diagramme de déploiement
+flowchart TB
+    U[Utilisateur : mobile / desktop] -->|HTTPS| CF[CDN]
+    CF --> VPS
+    subgraph VPS[Serveur / VPS Docker]
+        NG[Conteneur Nginx : fichiers React + proxy /api]
+        API1[Conteneur Spring Boot : JRE 21]
+        PG[(Conteneur PostgreSQL 16 + volume)]
+        MINIO[(MinIO ou S3 managé)]
+        NG --> API1 --> PG
+        API1 --> MINIO
+    end
+    API1 -->|HTTPS sortant| EXT[Prestataires paiement, e-mail]
+    EXT -->|webhooks HTTPS| NG
+    BK[Sauvegarde quotidienne pg_dump chiffrée] -.-> PG
