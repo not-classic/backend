@@ -15,10 +15,6 @@ notclassic:
   jwt:
     # Secret de DEV uniquement (Base64, 48 octets). En prod : variable JWT_SECRET obligatoire.
     secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LW5vdC1jbGFzc2ljLXRoaW5rLWRpZmZlcmVudC13ZWFyLWRpZmY=}
-  storage:
-    access-key: ${S3_ACCESS_KEY:notclassic}
-    secret-key: ${S3_SECRET_KEY:notclassic-minio}
-    create-bucket: true
 
 logging:
   level:

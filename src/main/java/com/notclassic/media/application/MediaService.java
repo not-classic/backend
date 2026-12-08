@@ -10,15 +10,12 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.time.Clock;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.UUID;
 
 /**
  * Upload de médias (EF-38) : le type est déterminé par les octets du fichier (signature),
- * jamais par le nom ni par le Content-Type envoyé. Clé unique → URL immuable, cacheable à vie.
+ * jamais par le nom ni par le Content-Type envoyé. Stockage dans PostgreSQL ; clé unique → URL immuable, cacheable à vie.
  */
 @Slf4j
 @Service
@@ -26,17 +23,15 @@ import java.util.UUID;
 public class MediaService {
 
     public static final long MAX_BYTES = 10L * 1024 * 1024;
-    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy/MM").withZone(ZoneOffset.UTC);
+
+    /** Clé publique d'un média : {uuid}.{ext} (même règle que la contrainte SQL chk_media_file_key). */
+    public static final String KEY_REGEX = "^[0-9a-f-]{36}\\.(jpg|png|webp|avif|mp4)$";
 
     private final MediaStorage storage;
-    private final Clock clock;
 
+    /** Usage du média (rangement et statistiques) ; PREVIEWS = aperçus du Custom Studio (Sprint 2). */
     public enum Folder {
-        PRODUCTS, COLLECTIONS, CONTENT, DESIGNS, MOCKUPS;
-
-        String path() {
-            return name().toLowerCase();
-        }
+        PRODUCTS, COLLECTIONS, CONTENT, DESIGNS, MOCKUPS, PREVIEWS
     }
 
     public record Upload(String key, String url, String contentType, long size, Integer width, Integer height) {
@@ -54,7 +49,7 @@ public class MediaService {
             throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "media.unsupported-type",
                     "Only JPEG, PNG, WebP, AVIF images and MP4 videos are accepted.");
         }
-        String key = folder.path() + "/" + MONTH.format(clock.instant()) + "/" + UUID.randomUUID() + "." + type.extension;
+        String key = UUID.randomUUID() + "." + type.extension;
         Integer width = null;
         Integer height = null;
         if (type == DetectedType.JPEG || type == DetectedType.PNG) {
@@ -71,11 +66,11 @@ public class MediaService {
         }
         String url;
         try {
-            url = storage.put(key, content, type.contentType);
+            url = storage.put(new MediaStorage.NewMedia(key, folder.name(), type.contentType, content, width, height));
         } catch (MediaStorage.StorageUnavailableException e) {
             log.error("Media upload failed: {}", e.getMessage(), e);
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "media.storage-unavailable",
-                    "Media storage is unavailable. Try again later or add the media by URL.");
+                    "The media could not be saved. Try again later or add the media by URL.");
         }
         return new Upload(key, url, type.contentType, content.length, width, height);
     }

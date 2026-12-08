@@ -1,17 +1,33 @@
 package com.notclassic.media.application;
 
-/** Port de stockage objet (S3 / MinIO). Les autres modules ne manipulent que des URL publiques. */
+import java.util.Optional;
+
+/**
+ * Port de stockage des médias. Implémentation : PostgreSQL (table media_file).
+ * Les autres modules ne manipulent que les URL publiques renvoyées par {@link #put}.
+ */
 public interface MediaStorage {
 
-    /** Enregistre le contenu sous {@code key} et retourne son URL publique. */
-    String put(String key, byte[] content, String contentType);
+    /** Préfixe des URL publiques (relatives : servies par l'API derrière le même domaine que le front). */
+    String PUBLIC_PATH = "/api/v1/media/";
+
+    /** Enregistre le média et retourne son URL publique. */
+    String put(NewMedia media);
+
+    Optional<StoredMedia> get(String key);
+
+    /** Empreinte SHA-256 seule, sans lire le contenu (réponses 304). */
+    Optional<String> sha256(String key);
 
     void delete(String key);
 
-    /** Crée le bucket s'il n'existe pas (dev / tests). */
-    void ensureBucket();
+    record NewMedia(String key, String folder, String contentType, byte[] content, Integer width, Integer height) {
+    }
 
-    /** Stockage injoignable ou en erreur : l'adaptateur ne laisse pas fuir ses exceptions techniques. */
+    record StoredMedia(String contentType, byte[] content, String sha256) {
+    }
+
+    /** Stockage indisponible : l'adaptateur ne laisse pas fuir ses exceptions techniques. */
     class StorageUnavailableException extends RuntimeException {
         public StorageUnavailableException(String message, Throwable cause) {
             super(message, cause);

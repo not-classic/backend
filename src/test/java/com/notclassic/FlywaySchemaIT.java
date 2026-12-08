@@ -12,7 +12,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Vérifie que V1__init.sql crée les 38 tables et que les contraintes clés (RG-01, RG-06, stock) tiennent. */
+/** Vérifie que les migrations créent les 38 tables du modèle physique + media_file (V4) et que les contraintes clés (RG-01, RG-06, stock) tiennent. */
 @Transactional
 class FlywaySchemaIT extends AbstractIntegrationTest {
 
@@ -23,7 +23,9 @@ class FlywaySchemaIT extends AbstractIntegrationTest {
             "app_user", "refresh_token", "address", "cart", "cart_item", "customer_order", "order_item",
             "payment", "shipping_zone", "shipping_method", "shipment", "promo_code", "supplier",
             "supplier_order", "supplier_order_item", "notification", "site_setting", "community_join_event",
-            "mindset_block", "testimonial");
+            "mindset_block", "testimonial",
+            // V4 : médias stockés dans PostgreSQL
+            "media_file");
 
     @Autowired
     JdbcTemplate jdbc;

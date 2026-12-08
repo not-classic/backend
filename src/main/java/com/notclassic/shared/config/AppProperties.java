@@ -16,8 +16,7 @@ import java.util.List;
 public record AppProperties(
         @Valid @NotNull Jwt jwt,
         @Valid @NotNull Cors cors,
-        @Valid @NotNull RateLimit rateLimit,
-        @Valid @NotNull Storage storage
+        @Valid @NotNull RateLimit rateLimit
 ) {
 
     public record Jwt(
@@ -35,19 +34,5 @@ public record AppProperties(
     }
 
     public record Bucket(@Positive int capacity, @NotNull Duration refillPeriod) {
-    }
-
-    public record Storage(
-            @NotBlank String endpoint,
-            String region,
-            String accessKey,
-            String secretKey,
-            @NotBlank String bucket,
-            @NotBlank String publicBaseUrl,
-            boolean createBucket
-    ) {
-        public Storage {
-            region = region == null || region.isBlank() ? "us-east-1" : region;
-        }
     }
 }

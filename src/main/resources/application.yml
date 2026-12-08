@@ -73,11 +73,3 @@ notclassic:
     webhooks:
       capacity: 120
       refill-period: PT1M
-  storage:
-    endpoint: ${S3_ENDPOINT:http://localhost:9000}
-    region: ${S3_REGION:us-east-1}
-    create-bucket: false
-    access-key: ${S3_ACCESS_KEY:}
-    secret-key: ${S3_SECRET_KEY:}
-    bucket: ${S3_BUCKET:notclassic-media}
-    public-base-url: ${S3_PUBLIC_BASE_URL:http://localhost:9000/notclassic-media}

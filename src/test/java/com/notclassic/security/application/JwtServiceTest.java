@@ -24,8 +24,7 @@ class JwtServiceTest {
                 new AppProperties.Jwt(secret, Duration.ofMinutes(15), Duration.ofDays(30), "notclassic"),
                 new AppProperties.Cors(List.of()),
                 new AppProperties.RateLimit(new AppProperties.Bucket(10, Duration.ofMinutes(1)),
-                        new AppProperties.Bucket(10, Duration.ofMinutes(1))),
-                new AppProperties.Storage("http://localhost:9000", null, null, null, "b", "http://localhost:9000/b", false));
+                        new AppProperties.Bucket(10, Duration.ofMinutes(1))));
     }
 
     private static JwtService at(Instant instant) {

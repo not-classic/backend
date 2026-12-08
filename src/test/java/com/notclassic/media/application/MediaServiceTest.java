@@ -9,11 +9,9 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,19 +19,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MediaServiceTest {
 
     private final InMemoryStorage storage = new InMemoryStorage();
-    private final MediaService service = new MediaService(storage,
-            Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC));
+    private final MediaService service = new MediaService(storage);
 
     @Test
-    void storesPngUnderDatedUniqueKeyWithDimensions() throws IOException {
+    void storesPngUnderUniqueKeyWithDimensionsAndFolder() throws IOException {
         Upload upload = service.upload(png(40, 30), Folder.PRODUCTS);
 
-        assertThat(upload.key()).matches("products/2026/12/[0-9a-f-]{36}\\.png");
+        assertThat(upload.key()).matches(MediaService.KEY_REGEX).endsWith(".png");
         assertThat(upload.contentType()).isEqualTo("image/png");
         assertThat(upload.width()).isEqualTo(40);
         assertThat(upload.height()).isEqualTo(30);
-        assertThat(storage.objects).containsKey(upload.key());
-        assertThat(upload.url()).isEqualTo("https://media.test/" + upload.key());
+        assertThat(upload.url()).isEqualTo(MediaStorage.PUBLIC_PATH + upload.key());
+        MediaStorage.NewMedia stored = storage.objects.get(upload.key());
+        assertThat(stored.folder()).isEqualTo("PRODUCTS");
+        assertThat(stored.width()).isEqualTo(40);
     }
 
     @Test
@@ -68,15 +67,14 @@ class MediaServiceTest {
     }
 
     @Test
-    void reportsUnavailableStorageAs503() throws IOException {
+    void reportsStorageFailureAs503() throws IOException {
         MediaStorage down = new InMemoryStorage() {
             @Override
-            public String put(String key, byte[] content, String contentType) {
-                throw new MediaStorage.StorageUnavailableException("down", new RuntimeException());
+            public String put(NewMedia media) {
+                throw new StorageUnavailableException("down", new RuntimeException());
             }
         };
-        MediaService failing = new MediaService(down, Clock.systemUTC());
-        assertThatThrownBy(() -> failing.upload(png(2, 2), Folder.PRODUCTS))
+        assertThatThrownBy(() -> new MediaService(down).upload(png(2, 2), Folder.PRODUCTS))
                 .isInstanceOf(ApiException.class)
                 .satisfies(e -> {
                     assertThat(((ApiException) e).getStatus().value()).isEqualTo(503);
@@ -91,21 +89,27 @@ class MediaServiceTest {
     }
 
     static class InMemoryStorage implements MediaStorage {
-        final Map<String, byte[]> objects = new HashMap<>();
+        final Map<String, NewMedia> objects = new HashMap<>();
 
         @Override
-        public String put(String key, byte[] content, String contentType) {
-            objects.put(key, content);
-            return "https://media.test/" + key;
+        public String put(NewMedia media) {
+            objects.put(media.key(), media);
+            return PUBLIC_PATH + media.key();
+        }
+
+        @Override
+        public Optional<StoredMedia> get(String key) {
+            return Optional.ofNullable(objects.get(key)).map(m -> new StoredMedia(m.contentType(), m.content(), "x"));
+        }
+
+        @Override
+        public Optional<String> sha256(String key) {
+            return Optional.ofNullable(objects.get(key)).map(m -> "x");
         }
 
         @Override
         public void delete(String key) {
             objects.remove(key);
-        }
-
-        @Override
-        public void ensureBucket() {
         }
     }
 }
