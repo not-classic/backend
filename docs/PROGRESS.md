@@ -1,10 +1,80 @@
 # NOT CLASSIC — Avancement
 
-Dernière mise à jour : 8 décembre 2026.
+Dernière mise à jour : 9 décembre 2026.
 
 ## Sprint en cours
 
-**Sprint 0 — Socle : terminé.** Prochain : Sprint 1 — Catalogue + back-office produits.
+**Sprint 1 — Catalogue + back-office produits : terminé**, sauf un point bloquant à trancher sur le stockage objet
+(voir « Points ouverts »). Prochain : Sprint 2 — Custom Studio.
+
+## Sprint 1 — fait
+
+### Backend
+- **`catalog`** : entités `Category`, `Collection` (+ `CollectionProduct` ordonnée), `Product`, `ProductVariant`
+  (stock libre, niveaux IN_STOCK/LOW_STOCK/SOLD_OUT, `reserve/release/commitReservation` prêts pour le Sprint 3),
+  `ProductMedia`, `Color`, `Size`, `GarmentType`, `SizeGuide`, `StockMovement` (journal).
+  - API publique : `GET /catalog/categories | collections | collections/{slug} | facets | products | products/{slug}`,
+    filtres catégorie, collection, type de collection (éditions limitées / spéciales), couleurs, tailles, prix,
+    disponibilité, recherche `q`, tri en liste blanche (`createdAt`, `price`). Textes résolus via `Accept-Language`.
+  - Admin (`ADMIN`) : CRUD produits, variantes (SKU généré, stock initial et ajustements journalisés, refus sous la
+    quantité réservée), médias, statut (publication impossible sans variante active), catégories, collections
+    (ordre des produits), données de référence des formulaires.
+- **`media`** : `POST /admin/media` (multipart, 10 Mo) ; type détecté sur les **octets** (JPEG, PNG, WebP, AVIF, MP4),
+  dimensions des images, clé unique datée, `Cache-Control: immutable` ; port `MediaStorage` + adaptateur S3 (AWS SDK v2,
+  path-style, compatible MinIO), bucket créé au démarrage en dev.
+- **`content`** : `GET /home` (hero, collections, exclusivités, nouveautés, philosophie), `GET /content/mindset`,
+  `GET /content/settings` (paramètres publics), `GET/PUT /admin/settings/{key}` avec validation par famille de clés
+  (lien WhatsApp `https://chat.whatsapp.com/…`, booléens, taux, URL, e-mail, JSON fr/en).
+- Cache HTTP (ENF-03) : `Cache-Control: public, max-age=60` + `Vary: Accept-Language` + ETag (304) sur les lectures publiques.
+- Migrations : `V3__content_settings.sql` (réglages HOME, contact, réseaux) ; `db/demo/V2__seed_demo.sql` (dev) :
+  4 catégories, 6 couleurs, 6 tailles, 4 types + guides des tailles, 3 collections, 8 produits (dont 1 brouillon),
+  30 variantes avec ruptures et stocks faibles, médias, blocs Mindset, **compte admin de dev**
+  `admin@notclassic.local` / `NotClassic-Admin-2026`.
+- Tests : **55 unitaires** (domaine produit/variante/collection, règles des paramètres, détection des médias, slugs, tri)
+  et **25 d'intégration** (parcours admin complet, droits ADMIN/OPERATOR/CUSTOMER, démo appliquée sur une base dédiée
+  et API publique vérifiée, ETag/304, upload).
+
+### Frontend
+- HOME : hero plein écran (image/vidéo paramétrable, parallaxe douce), dernières collections, pièces exclusives,
+  philosophie — branchée sur `GET /home`.
+- SHOP : onglets catégories + éditions limitées / collections spéciales, en-tête de collection, panneau de filtres
+  (couleur, taille, prix, disponibilité, tri), filtres dans l'URL, chargement progressif, états vide / erreur.
+- Fiche produit `/shop/:slug` : galerie (défilement mobile, grille desktop), lightbox avec zoom ×2,5 qui suit le
+  pointeur, choix couleur / taille (tailles épuisées barrées), message de stock, **ADD TO CART désactivé si épuisé**,
+  guide des tailles en modale, description / composition / livraison.
+- Panier local (Zustand persistant) + compteur dans le header, en attendant l'API panier du Sprint 3.
+- Back-office `/admin` (bundle séparé) : connexion, produits (liste, recherche, filtre statut), édition complète
+  (infos fr/en, prix, collections, publication, variantes et stock, médias par upload ou URL), collections
+  (ordre des produits, couverture), catégories, paramètres du site.
+- Polices auto-hébergées (Anton, Inter variable), visuels de démo en WebP, modale accessible (focus, Échap, piège de tabulation).
+
+### Écarts et précisions du Sprint 1
+
+| Sujet | Décision | Raison |
+| --- | --- | --- |
+| `GET /catalog/products` | Filtre de taille = `size` (contrat de la route) ; taille de page = **`pageSize`** | Conflit dans le contrat : `size` désignait à la fois la pagination et le filtre |
+| Endpoints ajoutés | `GET /catalog/facets`, `GET /content/settings`, `GET /admin/catalog/reference-data`, `PATCH /admin/products/{id}/status`, `PUT/DELETE` variantes et médias | Filtres de la boutique, paramètres publics, formulaires admin |
+| Tri public | Liste blanche `createdAt` (= date de publication) et `price` ; tout autre tri retombe sur « nouveautés » | Pas de tri sur une colonne arbitraire |
+| Couleur / taille d'une variante | Immuables (422) : créer une nouvelle variante | Préserve l'historique de stock et les futures lignes de commande |
+| Suppression | Produit / catégorie / collection : suppression définitive, 409 si référencés ; archiver un produit déjà vendu | Contraintes `RESTRICT` du schéma |
+| HOME | Hero, textes de philosophie, contact et réseaux dans `site_setting` (V3) ; visuel par défaut `/brand/hero.webp` servi par le front | ENF-08 sans table supplémentaire |
+| Back-office | Interface en français uniquement | Outil interne de l'équipe ; la boutique reste FR/EN |
+| Couche application | Les services de lecture renvoient directement les DTO (mapping MapStruct dans la transaction) | `open-in-view: false` : pas de chargement paresseux hors transaction |
+| Port PostgreSQL de dev | **5433** côté hôte (docker-compose, `application-dev.yml`, `.env.example`) | Un PostgreSQL Windows occupe souvent 5432 (c'est le cas sur le poste de dev) |
+| Erreur de stockage | `503 media.storage-unavailable` ; l'admin peut ajouter un média par URL | Ne pas bloquer la saisie du catalogue si le stockage est indisponible |
+
+## Points ouverts (à trancher)
+
+1. **Stockage objet de dev — bloquant pour l'upload en local.** Les images `minio/minio` et `minio/mc` ne sont plus
+   publiées (Docker Hub : « repository does not exist », quay.io : introuvable). `docker compose up` échoue donc pour
+   les services `minio` / `minio-init` (postgres et mailpit fonctionnent : `docker compose up -d postgres mailpit`).
+   Le code est indépendant du fournisseur (S3 path-style). Options : RustFS (compatible MinIO, Apache 2.0),
+   SeaweedFS, ou un MinIO compilé / hébergé ailleurs. En attendant, `MediaUploadIT` teste l'API d'upload avec un
+   stockage en mémoire ; l'adaptateur S3 n'est pas encore testé contre un vrai serveur.
+2. Les visuels des T-shirts, du hoodie et de la veste de démo sont des visuels provisoires « visuel à venir » :
+   seules les photos de polos ont été fournies (`FRONTEND/IMAGES`).
+3. Le sélecteur de produits d'une collection (admin) ne liste que les 25 produits les plus récents : à paginer
+   quand le catalogue grossira.
 
 ## Sprint 0 — fait
 
