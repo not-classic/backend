@@ -2,6 +2,7 @@ package com.notclassic.media.application;
 
 import com.notclassic.shared.api.ApiException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,7 @@ import java.util.UUID;
  * Upload de médias (EF-38) : le type est déterminé par les octets du fichier (signature),
  * jamais par le nom ni par le Content-Type envoyé. Clé unique → URL immuable, cacheable à vie.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MediaService {
@@ -67,7 +69,14 @@ public class MediaService {
                 throw ApiException.unprocessable("media.corrupted", "The image could not be read.");
             }
         }
-        String url = storage.put(key, content, type.contentType);
+        String url;
+        try {
+            url = storage.put(key, content, type.contentType);
+        } catch (MediaStorage.StorageUnavailableException e) {
+            log.error("Media upload failed: {}", e.getMessage(), e);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "media.storage-unavailable",
+                    "Media storage is unavailable. Try again later or add the media by URL.");
+        }
         return new Upload(key, url, type.contentType, content.length, width, height);
     }
 

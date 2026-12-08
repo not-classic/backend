@@ -67,6 +67,23 @@ class MediaServiceTest {
                 .extracting(e -> ((ApiException) e).getCode()).isEqualTo("media.too-large");
     }
 
+    @Test
+    void reportsUnavailableStorageAs503() throws IOException {
+        MediaStorage down = new InMemoryStorage() {
+            @Override
+            public String put(String key, byte[] content, String contentType) {
+                throw new MediaStorage.StorageUnavailableException("down", new RuntimeException());
+            }
+        };
+        MediaService failing = new MediaService(down, Clock.systemUTC());
+        assertThatThrownBy(() -> failing.upload(png(2, 2), Folder.PRODUCTS))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> {
+                    assertThat(((ApiException) e).getStatus().value()).isEqualTo(503);
+                    assertThat(((ApiException) e).getCode()).isEqualTo("media.storage-unavailable");
+                });
+    }
+
     static byte[] png(int w, int h) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "png", out);

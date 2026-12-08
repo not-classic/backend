@@ -10,4 +10,11 @@ public interface MediaStorage {
 
     /** Crée le bucket s'il n'existe pas (dev / tests). */
     void ensureBucket();
+
+    /** Stockage injoignable ou en erreur : l'adaptateur ne laisse pas fuir ses exceptions techniques. */
+    class StorageUnavailableException extends RuntimeException {
+        public StorageUnavailableException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
 }

@@ -3,6 +3,7 @@ package com.notclassic.media.infrastructure;
 import com.notclassic.media.application.MediaStorage;
 import com.notclassic.shared.config.AppProperties;
 import lombok.extern.slf4j.Slf4j;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
@@ -27,8 +28,12 @@ public class S3MediaStorage implements MediaStorage {
 
     @Override
     public String put(String key, byte[] content, String contentType) {
-        s3.putObject(b -> b.bucket(bucket).key(key).contentType(contentType).cacheControl(CACHE_CONTROL),
-                RequestBody.fromBytes(content));
+        try {
+            s3.putObject(b -> b.bucket(bucket).key(key).contentType(contentType).cacheControl(CACHE_CONTROL),
+                    RequestBody.fromBytes(content));
+        } catch (SdkException e) {
+            throw new StorageUnavailableException("Object storage rejected or did not answer the upload", e);
+        }
         return publicBaseUrl + "/" + key;
     }
 
