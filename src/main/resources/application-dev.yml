@@ -1,7 +1,7 @@
 # Profil dev : infrastructure docker-compose (postgres, minio, mailpit)
 spring:
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/notclassic}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/notclassic}
     username: ${DB_USERNAME:notclassic}
     password: ${DB_PASSWORD:notclassic}
   flyway:
