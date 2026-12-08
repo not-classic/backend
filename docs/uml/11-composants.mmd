@@ -25,19 +25,18 @@ flowchart LR
         MED[media]
     end
     DB[(PostgreSQL)]
-    OBJ[(Stockage objet S3)]
     PSPBF[Agrégateur Mobile Money]
     PSPINT[Stripe]
     MAIL[Service e-mail]
     WA[WhatsApp groupe]
 
     SPA & STU & ADM --> RP --> SEC
-    SPA & STU --> CDN --> OBJ
+    SPA & STU --> CDN --> RP
     SEC --> CAT & STD & CRT & ORD & CMS & STA
     ORD --> PAY & SHP & PRM
     ORD -. OrderPaidEvent .-> NOT & SUPM & STA
     PAY --> PSPBF & PSPINT
     NOT --> MAIL
-    MED --> OBJ
+    MED -- "médias (bytea)" --> DB
     CAT & STD & CRT & ORD & PAY & SHP & PRM & SUPM & NOT & CMS & STA --> DB
     SPA -. lien d'invitation .-> WA

@@ -5,10 +5,8 @@ flowchart TB
     subgraph VPS[Serveur / VPS Docker]
         NG[Conteneur Nginx : fichiers React + proxy /api]
         API1[Conteneur Spring Boot : JRE 21]
-        PG[(Conteneur PostgreSQL 16 + volume)]
-        MINIO[(MinIO ou S3 managé)]
+        PG[(Conteneur PostgreSQL 16 + volume : données + médias)]
         NG --> API1 --> PG
-        API1 --> MINIO
     end
     API1 -->|HTTPS sortant| EXT[Prestataires paiement, e-mail]
     EXT -->|webhooks HTTPS| NG

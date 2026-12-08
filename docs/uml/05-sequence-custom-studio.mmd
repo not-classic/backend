@@ -6,7 +6,6 @@ sequenceDiagram
     participant R as Moteur de rendu (Konva)
     participant API as Spring API
     participant DB as PostgreSQL
-    participant S3 as Stockage objet
 
     V->>UI: Ouvre CUSTOM STUDIO
     UI->>API: GET /api/v1/studio/garment-types
@@ -27,7 +26,7 @@ sequenceDiagram
     UI->>R: Export PNG face + dos
     UI->>API: POST /api/v1/customizations {config, previews}
     API->>API: Valide zones, compatibilité, prix
-    API->>S3: Stocke les aperçus
+    API->>DB: Stocke les aperçus PNG (media_file)
     API->>DB: INSERT customization + placements
     API-->>UI: customizationId, prix
     UI->>API: POST /api/v1/cart/items {customizationId, qty}

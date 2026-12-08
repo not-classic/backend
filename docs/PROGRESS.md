@@ -4,8 +4,8 @@ Dernière mise à jour : 9 décembre 2026.
 
 ## Sprint en cours
 
-**Sprint 1 — Catalogue + back-office produits : terminé**, sauf un point bloquant à trancher sur le stockage objet
-(voir « Points ouverts »). Prochain : Sprint 2 — Custom Studio.
+**Sprint 1 — Catalogue + back-office produits : terminé.** Médias stockés dans PostgreSQL (décision du 9 décembre 2026).
+Prochain : Sprint 2 — Custom Studio.
 
 ## Sprint 1 — fait
 
@@ -20,8 +20,9 @@ Dernière mise à jour : 9 décembre 2026.
     quantité réservée), médias, statut (publication impossible sans variante active), catégories, collections
     (ordre des produits), données de référence des formulaires.
 - **`media`** : `POST /admin/media` (multipart, 10 Mo) ; type détecté sur les **octets** (JPEG, PNG, WebP, AVIF, MP4),
-  dimensions des images, clé unique datée, `Cache-Control: immutable` ; port `MediaStorage` + adaptateur S3 (AWS SDK v2,
-  path-style, compatible MinIO), bucket créé au démarrage en dev.
+  dimensions des images ; **stockage dans PostgreSQL** (`V4__media_file.sql`, table `media_file`, `bytea` en stockage
+  TOAST EXTERNAL, empreinte SHA-256) derrière le port `MediaStorage`. Diffusion publique `GET /api/v1/media/{clé}` :
+  cache d'un an `immutable`, ETag = SHA-256 (304 sans relire les octets), requêtes `Range` (206) pour les vidéos.
 - **`content`** : `GET /home` (hero, collections, exclusivités, nouveautés, philosophie), `GET /content/mindset`,
   `GET /content/settings` (paramètres publics), `GET/PUT /admin/settings/{key}` avec validation par famille de clés
   (lien WhatsApp `https://chat.whatsapp.com/…`, booléens, taux, URL, e-mail, JSON fr/en).
@@ -30,8 +31,8 @@ Dernière mise à jour : 9 décembre 2026.
   4 catégories, 6 couleurs, 6 tailles, 4 types + guides des tailles, 3 collections, 8 produits (dont 1 brouillon),
   30 variantes avec ruptures et stocks faibles, médias, blocs Mindset, **compte admin de dev**
   `admin@notclassic.local` / `NotClassic-Admin-2026`.
-- Tests : **55 unitaires** (domaine produit/variante/collection, règles des paramètres, détection des médias, slugs, tri)
-  et **25 d'intégration** (parcours admin complet, droits ADMIN/OPERATOR/CUSTOMER, démo appliquée sur une base dédiée
+- Tests : **56 unitaires** (domaine produit/variante/collection, règles des paramètres, détection des médias, slugs, tri)
+  et **26 d'intégration** (parcours admin complet, droits ADMIN/OPERATOR/CUSTOMER, démo appliquée sur une base dédiée
   et API publique vérifiée, ETag/304, upload).
 
 ### Frontend
@@ -61,16 +62,15 @@ Dernière mise à jour : 9 décembre 2026.
 | Back-office | Interface en français uniquement | Outil interne de l'équipe ; la boutique reste FR/EN |
 | Couche application | Les services de lecture renvoient directement les DTO (mapping MapStruct dans la transaction) | `open-in-view: false` : pas de chargement paresseux hors transaction |
 | Port PostgreSQL de dev | **5433** côté hôte (docker-compose, `application-dev.yml`, `.env.example`) | Un PostgreSQL Windows occupe souvent 5432 (c'est le cas sur le poste de dev) |
-| Erreur de stockage | `503 media.storage-unavailable` ; l'admin peut ajouter un média par URL | Ne pas bloquer la saisie du catalogue si le stockage est indisponible |
+| Erreur de stockage | `503 media.storage-unavailable` ; l'admin peut ajouter un média par URL | Message explicite plutôt qu'une 500 |
+| **Stockage des médias** | **PostgreSQL** (table `media_file`, 39ᵉ table) au lieu de S3/MinIO ; AWS SDK et MinIO retirés ; diagrammes 05, 11, 12 et CLAUDE.md mis à jour | Décision client du 9 décembre 2026 (les images MinIO ne sont de toute façon plus publiées) |
+| URL des médias | Relatives (`/api/v1/media/…`), servies par l'API derrière le même domaine que le front | Pas de domaine de stockage séparé ; un CDN pourra mettre en cache ce chemin (contenu immuable) |
 
 ## Points ouverts (à trancher)
 
-1. **Stockage objet de dev — bloquant pour l'upload en local.** Les images `minio/minio` et `minio/mc` ne sont plus
-   publiées (Docker Hub : « repository does not exist », quay.io : introuvable). `docker compose up` échoue donc pour
-   les services `minio` / `minio-init` (postgres et mailpit fonctionnent : `docker compose up -d postgres mailpit`).
-   Le code est indépendant du fournisseur (S3 path-style). Options : RustFS (compatible MinIO, Apache 2.0),
-   SeaweedFS, ou un MinIO compilé / hébergé ailleurs. En attendant, `MediaUploadIT` teste l'API d'upload avec un
-   stockage en mémoire ; l'adaptateur S3 n'est pas encore testé contre un vrai serveur.
+1. **Médias en base — à surveiller.** La base grossit avec les médias (10 Mo max par fichier) : sauvegardes
+   `pg_dump` plus lourdes, et un CDN devant `/api/v1/media/` sera nécessaire pour la performance en production
+   (ENF-02). Les fichiers téléversés mais jamais rattachés à un produit ne sont pas encore purgés (job à prévoir).
 2. Les visuels des T-shirts, du hoodie et de la veste de démo sont des visuels provisoires « visuel à venir » :
    seules les photos de polos ont été fournies (`FRONTEND/IMAGES`).
 3. Le sélecteur de produits d'une collection (admin) ne liste que les 25 produits les plus récents : à paginer
@@ -80,7 +80,7 @@ Dernière mise à jour : 9 décembre 2026.
 
 ### Infrastructure
 - Dépôt git (`main`), `.gitignore`, `.editorconfig`, `.env.example`.
-- `docker-compose.yml` : PostgreSQL 16, MinIO + création du bucket `notclassic-media` (lecture publique), Mailpit.
+- `docker-compose.yml` : PostgreSQL 16, Mailpit (MinIO retiré au Sprint 1 : médias stockés dans PostgreSQL).
 - CI GitHub Actions (`.github/workflows/ci.yml`) : `./mvnw verify` (avec Testcontainers) + `npm ci && lint && build`.
 
 ### Backend (`BACKEND/`)
