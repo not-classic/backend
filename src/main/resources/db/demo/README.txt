@@ -1,0 +1,2 @@
+-- Données de démo (profil dev uniquement) : V2__seed_demo.sql arrive au Sprint 1.
+-- Ce dossier n'est ajouté aux locations Flyway que dans application-dev.yml.

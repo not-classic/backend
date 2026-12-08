@@ -1,0 +1,25 @@
+# Profil dev : infrastructure docker-compose (postgres, minio, mailpit)
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notclassic}
+    username: ${DB_USERNAME:notclassic}
+    password: ${DB_PASSWORD:notclassic}
+  flyway:
+    # V2__seed_demo.sql (Sprint 1) vivra dans db/demo, chargé uniquement en dev
+    locations: classpath:db/migration,classpath:db/demo
+  mail:
+    host: localhost
+    port: 1025
+
+notclassic:
+  jwt:
+    # Secret de DEV uniquement (Base64, 48 octets). En prod : variable JWT_SECRET obligatoire.
+    secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LW5vdC1jbGFzc2ljLXRoaW5rLWRpZmZlcmVudC13ZWFyLWRpZmY=}
+  storage:
+    access-key: ${S3_ACCESS_KEY:notclassic}
+    secret-key: ${S3_SECRET_KEY:notclassic-minio}
+
+logging:
+  level:
+    com.notclassic: DEBUG
+    org.hibernate.SQL: INFO

@@ -1,0 +1,16 @@
+# Profil test : la datasource est fournie par Testcontainers (@ServiceConnection)
+spring:
+  mail:
+    host: localhost
+    port: 1025
+
+notclassic:
+  jwt:
+    secret: dGVzdC1vbmx5LXNlY3JldC1ub3QtY2xhc3NpYy10aGluay1kaWZmZXJlbnQtd2Vhci1kaWZm
+  rate-limit:
+    auth:
+      capacity: 1000
+      refill-period: PT1M
+    webhooks:
+      capacity: 1000
+      refill-period: PT1M
