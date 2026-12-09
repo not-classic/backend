@@ -24,6 +24,7 @@ class JwtServiceTest {
                 new AppProperties.Jwt(secret, Duration.ofMinutes(15), Duration.ofDays(30), "notclassic"),
                 new AppProperties.Cors(List.of()),
                 new AppProperties.RateLimit(new AppProperties.Bucket(10, Duration.ofMinutes(1)),
+                        new AppProperties.Bucket(10, Duration.ofMinutes(1)),
                         new AppProperties.Bucket(10, Duration.ofMinutes(1))));
     }
 

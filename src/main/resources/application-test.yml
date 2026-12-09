@@ -14,3 +14,6 @@ notclassic:
     webhooks:
       capacity: 1000
       refill-period: PT1M
+    studio:
+      capacity: 1000
+      refill-period: PT1M

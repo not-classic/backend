@@ -30,7 +30,7 @@ public record AppProperties(
     public record Cors(List<String> allowedOrigins) {
     }
 
-    public record RateLimit(@Valid @NotNull Bucket auth, @Valid @NotNull Bucket webhooks) {
+    public record RateLimit(@Valid @NotNull Bucket auth, @Valid @NotNull Bucket webhooks, @Valid @NotNull Bucket studio) {
     }
 
     public record Bucket(@Positive int capacity, @NotNull Duration refillPeriod) {

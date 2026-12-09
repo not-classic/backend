@@ -73,3 +73,7 @@ notclassic:
     webhooks:
       capacity: 120
       refill-period: PT1M
+    # POST /customizations : écrit deux aperçus PNG en base, à protéger contre l'abus
+    studio:
+      capacity: 20
+      refill-period: PT10M

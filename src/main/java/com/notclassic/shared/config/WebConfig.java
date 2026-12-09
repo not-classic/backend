@@ -23,7 +23,8 @@ import java.util.Locale;
 public class WebConfig {
 
     /** Lectures publiques mises en cache (ENF-03). Un motif servlet « /x/* » couvre toute la sous-arborescence. */
-    static final String[] PUBLIC_READ_PATTERNS = {"/api/v1/catalog/*", "/api/v1/home", "/api/v1/content/*"};
+    static final String[] PUBLIC_READ_PATTERNS = {"/api/v1/catalog/*", "/api/v1/home", "/api/v1/content/*",
+            "/api/v1/studio/*", "/api/v1/designs"};
 
     /** Langue de la requête via Accept-Language ; français par défaut (ENF-10). */
     @Bean

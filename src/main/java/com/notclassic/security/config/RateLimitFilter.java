@@ -17,13 +17,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Rate limiting par IP sur {@code /api/v1/auth/**} et {@code /api/v1/webhooks/**} (token bucket, en mémoire).
+ * Rate limiting par IP sur {@code /api/v1/auth/**}, {@code /api/v1/webhooks/**} et {@code POST /api/v1/customizations}
+ * (token bucket, en mémoire).
  * Instance unique en V1 ; passer à bucket4j + backend partagé si l'API est répliquée.
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final String AUTH_PREFIX = "/api/v1/auth/";
     private static final String WEBHOOKS_PREFIX = "/api/v1/webhooks/";
+    private static final String CUSTOMIZATIONS = "/api/v1/customizations";
     private static final int MAX_TRACKED_KEYS = 50_000;
 
     private final AppProperties.RateLimit config;
@@ -38,16 +40,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         String uri = request.getRequestURI();
-        return !(uri.startsWith(AUTH_PREFIX) || uri.startsWith(WEBHOOKS_PREFIX));
+        boolean studioWrite = "POST".equals(request.getMethod()) && uri.equals(CUSTOMIZATIONS);
+        return !(uri.startsWith(AUTH_PREFIX) || uri.startsWith(WEBHOOKS_PREFIX) || studioWrite);
     }
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,
                                     @NonNull FilterChain chain) throws ServletException, IOException {
-        boolean auth = request.getRequestURI().startsWith(AUTH_PREFIX);
-        AppProperties.Bucket limit = auth ? config.auth() : config.webhooks();
-        String key = (auth ? "auth:" : "webhooks:") + request.getRemoteAddr();
+        String uri = request.getRequestURI();
+        String group = uri.startsWith(AUTH_PREFIX) ? "auth" : uri.startsWith(WEBHOOKS_PREFIX) ? "webhooks" : "studio";
+        AppProperties.Bucket limit = switch (group) {
+            case "auth" -> config.auth();
+            case "webhooks" -> config.webhooks();
+            default -> config.studio();
+        };
+        String key = group + ":" + request.getRemoteAddr();
 
         if (buckets.size() > MAX_TRACKED_KEYS) {
             buckets.clear(); // garde-fou mémoire : on préfère oublier des compteurs que saturer le tas
