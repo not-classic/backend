@@ -4,7 +4,48 @@ Dernière mise à jour : 9 décembre 2026.
 
 ## Sprint en cours
 
-**Itération « expérience » (entre Sprint 2 et 3) : terminée.** Prochain : Sprint 3 — Panier, checkout, paiement.
+**Sprint 3 — Panier, checkout, paiement : fait avec le prestataire simulé.** Reste au Sprint 3 : passerelles réelles
+Mobile Money (CinetPay) et Stripe, à brancher dès réception des clés sandbox. Prochain : Sprint 4.
+
+## Sprint 3 — fait (9 décembre 2026)
+
+### Backend
+- Migration `V7__checkout.sql` : zones / modes de livraison par défaut (Ouagadougou coursier 1 500 F, offert dès 50 000 F,
+  paiement à la livraison ; Burkina 3 000 F ; international 35 €), `order_item.image_url`, réglages
+  `checkout.xof.countries` (UEMOA facturée en F CFA) et `payment.mobile-money.countries`.
+- `shipping` : résolution de la zone la plus spécifique (ville > pays > monde), frais convertis dans la devise de la commande,
+  gratuité au-dessus d'un seuil ; expéditions (`shipment`) ; admin `/admin/shipping-zones`, `/admin/shipping-methods`.
+- `promotion` : `PromoCode` (RG-09 : actif, période, plafond, minimum), remise plafonnée au sous-total, utilisation comptée
+  au paiement confirmé (verrou ligne) ; admin `/admin/promo-codes`.
+- `ordering` : `POST /checkout/quote` (prix recalculés, livraison, promo, moyens de paiement), `POST /orders` (réservation
+  stock + places 15 min sous verrou ligne, numéro `NC-AAAAMMJJ-XXXX`, jeton invité haché, en-tête `X-Order-Token`),
+  `GET /orders/{n}/confirmation` (lien WhatsApp une fois la commande ferme), `/me/orders`, machine à états
+  `Order.transitionTo()` (409), job d'expiration chaque minute, admin `/admin/orders` (recherche, détail, transitions
+  avec effets de stock, expédition). Événements `OrderPaidEvent`, `OrderConfirmedEvent`, `OrderCancelledEvent`,
+  `OrderShippedEvent`, `OrderDeliveredEvent`, `OrderRefundedEvent`.
+- API publiques ajoutées aux modules existants : `StockService` (catalogue), `CustomizationService.lockForOrder` (Studio,
+  RG-04), `TicketingService` (événements).
+- `payment` : `PaymentGateway` + `PaymentGatewayResolver` (prestataire par famille : `mobile-money-provider`,
+  `card-provider`), `FakePaymentGateway` (profils non-prod : page simulée, notification HMAC-SHA256, état redemandé
+  serveur à serveur), `POST /orders/{n}/payments`, `GET /orders/{n}/status`, `POST /webhooks/payments/{provider}`
+  (signature, idempotence par `provider_reference`, contrôle du montant), paiement à la livraison (commande CONFIRMEE,
+  encaissé à la livraison), admin `/admin/payments` et `/admin/orders/{id}/payments`.
+- Tests : `OrderTest` (machine à états), `PromoCodeTest`, `CurrencyConverterTest`, `CheckoutIT` (devis BF / international,
+  commande, refus puis paiement, webhook invalide / rejoué, stock et billets, paiement à la livraison, expiration, client connecté).
+
+### Frontend
+- `/checkout` (coordonnées, adresse, livraison, code promo, moyen de paiement selon le pays, récapitulatif serveur),
+  `/paiement/simulateur/:ref` (prestataire simulé, dev), `/commande/:number` (suivi toutes les 3 s, message EF-34,
+  bouton JOIN NOT CLASSIC MINDSET, nouvelle tentative après refus), « Mes commandes » dans le compte.
+- Back-office : Commandes (liste, filtre, détail, transitions, expédition, paiements), Codes promo, Livraison.
+
+### Écarts du Sprint 3
+- **Panier serveur non implémenté** : le panier reste local (navigateur) et `/checkout/quote` le valide intégralement ;
+  les endpoints `/cart`, `/checkout/shipping-options` et `/checkout/promo/validate` sont couverts par `/checkout/quote`.
+- Transition ajoutée : `CONFIRMEE → ANNULEE` (commande à la livraison refusée). PAYEE / CONFIRMEE ne sont jamais posés à la main.
+- Paiement reçu après expiration de la réservation : paiement marqué ECHOUE « PAID_AFTER_ORDER_CLOSED: refund required »
+  (remboursement manuel). Le remboursement chez le prestataire reste manuel.
+- Le prestataire simulé garde son état en mémoire : un redémarrage de l'API oublie les paiements simulés en cours.
 
 ## Itération expérience — fait (9 décembre 2026)
 
