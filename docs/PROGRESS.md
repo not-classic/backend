@@ -7,6 +7,26 @@ Dernière mise à jour : 9 décembre 2026.
 **Sprint 3 — Panier, checkout, paiement : fait avec le prestataire simulé.** Reste au Sprint 3 : passerelles réelles
 Mobile Money (CinetPay) et Stripe, à brancher dès réception des clés sandbox. Prochain : Sprint 4.
 
+## Billets OUR EVENTS et e-mails — fait (9 décembre 2026)
+
+- **Parcours séparés** : commande d'articles (``POST /orders``, livraison) et commande de billets (``POST /checkout/tickets/quote``,
+  ``POST /orders/tickets`` : sans adresse ni livraison, jamais de paiement à la livraison). ``customer_order.kind``
+  (MERCHANDISE | TICKETS), ``shipping_method_id`` facultatif pour les billets. Le panier affiche deux sections, deux boutons.
+- **Billets nominatifs** (table ``ticket``, migration ``V8``) : un par place, émis dans la transaction du paiement confirmé
+  (``OrderPaidEvent``), identifiant ``NCT-XXXX-XXXX`` et QR code ``NCT1:<code>:<HMAC-SHA256 tronqué>`` (clé
+  ``TICKET_SIGNING_SECRET``, obligatoire en prod ; la signature n'est jamais stockée). QR PNG généré serveur (ZXing).
+  ``GET /orders/{n}/tickets`` (jeton commande ou propriétaire), ``GET /me/tickets`` (espace client). Annulés au remboursement.
+- **Contrôle à l'entrée** : ``POST /admin/tickets/verify`` (VALID, ALREADY_USED, CANCELLED, FORGED, UNKNOWN ; identifiant saisi
+  ou QR signé), ``POST /admin/tickets/check-in`` (une seule entrée, verrou ligne), ``GET /admin/events/{id}/tickets``.
+  Back-office « Contrôle billets » : scan caméra (BarcodeDetector natif, sinon jsQR) ou saisie ; liste des billets dans la fiche événement.
+- **E-mails réels par SMTP** (Mailpit en dev) : module ``notification`` (Thymeleaf ``templates/mail``), envoyés après
+  validation de la transaction, en asynchrone, tracés dans ``notification`` (un par commande et par type), réessayés toutes
+  les 5 min (5 tentatives) : billets avec QR codes en ligne (``TICKETS_ISSUED``), commande payée (``PAYMENT_CONFIRMED``),
+  commande à la livraison (``ORDER_CREATED``), expédition (``ORDER_SHIPPED``), alerte équipe (``ADMIN_NEW_ORDER``,
+  destinataire ``admin.notification.email``). FR / EN selon la langue de la commande.
+- Tests : ``TicketsIT`` (GreenMail : e-mail des billets et QR en ligne, contrôle, double entrée refusée, QR falsifié,
+  remboursement), ``OrderTest`` (articles et billets jamais mélangés). Vérifié dans le navigateur, scan compris (caméra simulée).
+
 ## Sprint 3 — fait (9 décembre 2026)
 
 ### Backend

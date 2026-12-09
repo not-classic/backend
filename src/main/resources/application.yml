@@ -28,6 +28,16 @@ spring:
     multipart:
       max-file-size: 25MB
       max-request-size: 30MB
+  # SMTP : délais bornés (un serveur lent ne bloque jamais un thread), nom annoncé fixe (résolution DNS locale lente)
+  mail:
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.localhost: notclassic.local
+      # Message-ID construit à partir de cette adresse plutôt que du nom DNS de la machine (lent)
+      mail.from: no-reply@notclassic.local
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   threads:
     virtual:
       enabled: true
