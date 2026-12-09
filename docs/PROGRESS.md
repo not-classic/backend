@@ -23,6 +23,14 @@ Mobile Money (CinetPay) et Stripe, à brancher dès réception des clés sandbox
   ``spring.config.import``), modèle ``BACKEND/.env.example``.
 - Tests : ``FedaPayServiceTest`` (requêtes HTTP exactes), ``FedaPaySignatureTest``, ``FedaPayPaymentIT`` (approved,
   double vérification, idempotence, declined, canceled, montant falsifié, callback, accès).
+- **Opérateurs** : FedaPay n'encaisse au Burkina que Orange et Moov (docs.fedapay.com/en/payment-methods) ; Wave est
+  désactivé par défaut via le réglage `payment.mobile-money.methods` (migration `V10`). Les opérateurs affichés sur la page /
+  le widget FedaPay dépendent du compte marchand (tableau de bord > Préférences > Méthodes de paiement), pas de l'API.
+- **Widget Checkout.js** (clé publique `VITE_FEDAPAY_PUBLIC_KEY` dans `FRONTEND/.env.local`) : ouvert sur la transaction créée
+  par le serveur (`transaction.id`) ; sinon redirection vers la page hébergée. Le suivi de commande revérifie auprès de FedaPay
+  un paiement en attente (au plus toutes les 5 s), sans dépendre du webhook ni du retour navigateur.
+- Badges des moyens de paiement dessinés (logos de marques non reproduits : FedaPay interdit la reproduction de son logo sans
+  accord écrit) ; un logo officiel déposé dans `FRONTEND/public/payment/<orange-money|moov-money|wave|card|cash>.svg` les remplace.
 - Écart : chemins ``/api/payments/*`` hors ``/api/v1`` (demandés explicitement) ; le même traitement reste disponible sous
   ``/api/v1/orders/{n}/payments`` et ``/api/v1/webhooks/payments/fedapay``.
 
