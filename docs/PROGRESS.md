@@ -30,6 +30,7 @@ Dernière mise à jour : 9 décembre 2026.
   typographique sensible à la vitesse de défilement, parallaxes et révélations en rideau, exclusivités en défilement
   horizontal épinglé (desktop), teaser Studio, signature géante au pied de page, barre de progression, curseur de
   marque (souris uniquement). Tout est neutralisé avec `prefers-reduced-motion`.
+- **Panier accessible** : bouton « PANIER (n) » du header cliquable (tiroir latéral, aussi sur mobile), ouverture automatique après chaque ajout (fiche produit, Custom Studio), page `/panier` (quantités − / +, retrait, sous-total, état vide). Toujours local au navigateur ; « Passer commande » s'active au Sprint 3 (checkout + paiement).
 - Migration `V5__social_login_and_3d.sql` (identités externes, mot de passe facultatif, modèles 3D, médias GLB).
 - Tests : 71 unitaires + 41 d'intégration (vérification cryptographique des jetons avec une clé RSA locale,
   parcours de connexion sociale, tableau de bord sur la démo). Vérification visuelle complète dans Edge.
