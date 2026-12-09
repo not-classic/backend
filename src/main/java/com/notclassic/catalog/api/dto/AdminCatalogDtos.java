@@ -131,6 +131,24 @@ public final class AdminCatalogDtos {
                                      String coverMediaUrl, int position, boolean active, List<Long> productIds) {
     }
 
+    // ---------- Types de vêtement (prix de base du Custom Studio, couleurs proposées) ----------
+
+    public record GarmentTypeRequest(
+            @NotBlank @Pattern(regexp = "^[A-Z][A-Z0-9_]{1,39}$") String code,
+            @NotNull @LocalizedTextRequired(maxLength = 80) Map<String, String> name,
+            @NotNull @PositiveOrZero Long customBasePrice,
+            @Pattern(regexp = "^(XOF|EUR)$") String currency,
+            boolean customizable,
+            @Min(0) Integer position,
+            Boolean active,
+            List<Long> colorIds
+    ) {
+    }
+
+    public record GarmentTypeResponse(Long id, String code, Map<String, String> name, MoneyDto customBasePrice,
+                                      boolean customizable, int position, boolean active, List<Long> colorIds) {
+    }
+
     // ---------- Données de référence (formulaires admin) ----------
 
     public record ReferenceData(List<CategoryResponse> categories, List<Ref> colors, List<Ref> sizes,

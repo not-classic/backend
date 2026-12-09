@@ -4,6 +4,8 @@ import com.notclassic.catalog.api.dto.AdminCatalogDtos.CategoryRequest;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CategoryResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CollectionRequest;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CollectionResponse;
+import com.notclassic.catalog.api.dto.AdminCatalogDtos.GarmentTypeRequest;
+import com.notclassic.catalog.api.dto.AdminCatalogDtos.GarmentTypeResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.ReferenceData;
 import com.notclassic.catalog.application.CatalogStructureAdminService;
 import com.notclassic.shared.config.OpenApiConfig;
@@ -40,6 +42,28 @@ public class AdminCatalogController {
     @GetMapping("/catalog/reference-data")
     public ReferenceData referenceData() {
         return service.referenceData();
+    }
+
+    @GetMapping("/garment-types")
+    public List<GarmentTypeResponse> garmentTypes() {
+        return service.listGarmentTypes();
+    }
+
+    @PostMapping("/garment-types")
+    @ResponseStatus(HttpStatus.CREATED)
+    public GarmentTypeResponse createGarmentType(@Valid @RequestBody GarmentTypeRequest request) {
+        return service.createGarmentType(request);
+    }
+
+    @PutMapping("/garment-types/{id}")
+    public GarmentTypeResponse updateGarmentType(@PathVariable Long id, @Valid @RequestBody GarmentTypeRequest request) {
+        return service.updateGarmentType(id, request);
+    }
+
+    @DeleteMapping("/garment-types/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteGarmentType(@PathVariable Long id) {
+        service.deleteGarmentType(id);
     }
 
     @GetMapping("/categories")

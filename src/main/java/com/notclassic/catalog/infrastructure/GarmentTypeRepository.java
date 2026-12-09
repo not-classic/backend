@@ -8,4 +8,8 @@ import java.util.List;
 public interface GarmentTypeRepository extends JpaRepository<GarmentType, Long> {
 
     List<GarmentType> findAllByOrderByPositionAscIdAsc();
+
+    boolean existsByCode(String code);
+
+    boolean existsByCodeAndIdNot(String code, Long id);
 }

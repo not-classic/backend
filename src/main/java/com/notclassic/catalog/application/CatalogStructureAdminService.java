@@ -5,9 +5,13 @@ import com.notclassic.catalog.api.dto.AdminCatalogDtos.CategoryRequest;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CategoryResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CollectionRequest;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CollectionResponse;
+import com.notclassic.catalog.api.dto.AdminCatalogDtos.GarmentTypeRequest;
+import com.notclassic.catalog.api.dto.AdminCatalogDtos.GarmentTypeResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.ReferenceData;
 import com.notclassic.catalog.domain.Category;
 import com.notclassic.catalog.domain.Collection;
+import com.notclassic.catalog.domain.Color;
+import com.notclassic.catalog.domain.GarmentType;
 import com.notclassic.catalog.domain.Product;
 import com.notclassic.catalog.infrastructure.CategoryRepository;
 import com.notclassic.catalog.infrastructure.CollectionRepository;
@@ -46,6 +50,60 @@ public class CatalogStructureAdminService {
                 sizes.findAllByOrderBySortOrderAscIdAsc().stream().map(mapper::toRef).toList(),
                 garmentTypes.findAllByOrderByPositionAscIdAsc().stream().map(mapper::toRef).toList(),
                 collections.findAllByOrderByPositionAscIdAsc().stream().map(mapper::toRef).toList());
+    }
+
+    // ---------- Types de vêtement ----------
+
+    @Transactional(readOnly = true)
+    public List<GarmentTypeResponse> listGarmentTypes() {
+        return garmentTypes.findAllByOrderByPositionAscIdAsc().stream().map(mapper::toResponse).toList();
+    }
+
+    public GarmentTypeResponse createGarmentType(GarmentTypeRequest req) {
+        if (garmentTypes.existsByCode(req.code())) {
+            throw ApiException.conflict("catalog.code-taken", "Another garment type already uses this code.");
+        }
+        GarmentType type = new GarmentType();
+        applyGarmentType(type, req);
+        return mapper.toResponse(garmentTypes.save(type));
+    }
+
+    public GarmentTypeResponse updateGarmentType(Long id, GarmentTypeRequest req) {
+        GarmentType type = garmentTypes.findById(id)
+                .orElseThrow(() -> ApiException.notFound("catalog.garment-type-not-found", "Garment type not found."));
+        if (garmentTypes.existsByCodeAndIdNot(req.code(), id)) {
+            throw ApiException.conflict("catalog.code-taken", "Another garment type already uses this code.");
+        }
+        applyGarmentType(type, req);
+        return mapper.toResponse(type);
+    }
+
+    /** Refusée (409) si des produits, zones, mockups ou créations l'utilisent : le désactiver plutôt. */
+    public void deleteGarmentType(Long id) {
+        GarmentType type = garmentTypes.findById(id)
+                .orElseThrow(() -> ApiException.notFound("catalog.garment-type-not-found", "Garment type not found."));
+        garmentTypes.delete(type);
+        garmentTypes.flush();
+    }
+
+    private void applyGarmentType(GarmentType type, GarmentTypeRequest req) {
+        type.setCode(req.code());
+        type.setName(req.name());
+        type.setCustomBasePriceMinor(req.customBasePrice());
+        if (req.currency() != null) {
+            type.setCurrency(req.currency());
+        }
+        type.setCustomizable(req.customizable());
+        type.setPosition(req.position() == null ? 0 : req.position());
+        type.setActive(req.active() == null || req.active());
+        if (req.colorIds() != null) {
+            List<Color> found = colors.findAllById(req.colorIds());
+            if (found.size() != new java.util.HashSet<>(req.colorIds()).size()) {
+                throw ApiException.unprocessable("catalog.color-not-found", "Unknown color.");
+            }
+            type.getColors().clear();
+            type.getColors().addAll(found);
+        }
     }
 
     // ---------- Catégories ----------

@@ -1,19 +1,12 @@
 package com.notclassic.catalog;
 
+import com.notclassic.support.AbstractDemoIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
@@ -25,21 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Applique la vraie migration de démo (db/demo/V2__seed_demo.sql) sur une base dédiée et vérifie l'API publique
- * telle que la boutique la consomme. Base séparée : la démo s'intercale entre V1 et V3.
- */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@TestPropertySource(properties = "spring.flyway.locations=classpath:db/migration,classpath:db/demo")
-@Testcontainers(disabledWithoutDocker = true)
-class DemoCatalogIT {
-
-    @Container
-    @ServiceConnection
-    @SuppressWarnings("resource")
-    static final PostgreSQLContainer<?> DEMO_DB = new PostgreSQLContainer<>("postgres:16-alpine");
+/** API publique du catalogue telle que la boutique la consomme, sur les vraies données de démo. */
+class DemoCatalogIT extends AbstractDemoIntegrationTest {
 
     @Autowired
     MockMvc mvc;

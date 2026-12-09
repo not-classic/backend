@@ -2,6 +2,7 @@ package com.notclassic.catalog.api;
 
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CategoryResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.CollectionResponse;
+import com.notclassic.catalog.api.dto.AdminCatalogDtos.GarmentTypeResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.MediaResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.ProductResponse;
 import com.notclassic.catalog.api.dto.AdminCatalogDtos.ProductSummary;
@@ -71,6 +72,10 @@ public interface AdminCatalogMapper {
     @Mapping(target = "code", source = "slug")
     @Mapping(target = "hex", ignore = true)
     Ref toRef(Collection collection);
+
+    @Mapping(target = "customBasePrice", expression = "java(money(garmentType.customBasePrice()))")
+    @Mapping(target = "colorIds", expression = "java(garmentType.getColors().stream().map(c -> c.getId()).toList())")
+    GarmentTypeResponse toResponse(GarmentType garmentType);
 
     default MoneyDto money(Money money) {
         return MoneyDto.from(money);
