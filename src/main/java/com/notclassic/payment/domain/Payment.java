@@ -29,9 +29,12 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Payment extends BaseEntity {
 
-    public enum Method { ORANGE_MONEY, MOOV_MONEY, CARD, CASH_ON_DELIVERY }
+    public enum Method { ORANGE_MONEY, MOOV_MONEY, WAVE, CARD, CASH_ON_DELIVERY }
 
-    public enum Status { INITIE, EN_ATTENTE, CONFIRME, ECHOUE, EXPIRE, REMBOURSE }
+    public enum Status { INITIE, EN_ATTENTE, CONFIRME, ECHOUE, ANNULE, EXPIRE, REMBOURSE }
+
+    /** Statut exposé aux clients de l'API de paiement : PENDING, PAID, FAILED, CANCELED (ou REFUNDED). */
+    public enum PublicStatus { PENDING, PAID, FAILED, CANCELED, REFUNDED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -112,6 +115,22 @@ public class Payment extends BaseEntity {
         this.status = Status.ECHOUE;
         this.failureReason = reason;
         this.rawPayload = payload;
+    }
+
+    /** Le client a annulé sur la page du prestataire. */
+    public void cancel(String payload) {
+        this.status = Status.ANNULE;
+        this.rawPayload = payload;
+    }
+
+    public PublicStatus publicStatus() {
+        return switch (status) {
+            case INITIE, EN_ATTENTE -> PublicStatus.PENDING;
+            case CONFIRME -> PublicStatus.PAID;
+            case ECHOUE, EXPIRE -> PublicStatus.FAILED;
+            case ANNULE -> PublicStatus.CANCELED;
+            case REMBOURSE -> PublicStatus.REFUNDED;
+        };
     }
 
     public void expire() {

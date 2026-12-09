@@ -49,6 +49,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        // FedaPay : webhook (signature HMAC vérifiée dans le module payment), retour du client,
+                        // initialisation (accès contrôlé par le jeton commande ou le compte propriétaire).
+                        // CSRF : déjà désactivé pour toute l'API (JWT sans cookie), rien à ouvrir de plus.
+                        .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/payments/callback").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/payments/init").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "OPERATOR")
                         .requestMatchers("/api/v1/me/**").authenticated()
                         // Public, jeton panier / jeton commande / signature prestataire vérifiés dans les modules

@@ -101,7 +101,7 @@ class TicketsIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.subtotal.amount").value(44000))
                 .andExpect(jsonPath("$.shippingOptions", hasSize(0)))
                 .andExpect(jsonPath("$.total.amount").value(44000))
-                .andExpect(jsonPath("$.paymentMethods", contains("ORANGE_MONEY", "MOOV_MONEY", "CARD")))
+                .andExpect(jsonPath("$.paymentMethods", contains("ORANGE_MONEY", "MOOV_MONEY", "WAVE", "CARD")))
                 .andExpect(jsonPath("$.orderable").value(true));
         // Un article standard ne passe pas par la billetterie
         mvc.perform(post("/api/v1/checkout/tickets/quote").contentType(MediaType.APPLICATION_JSON)

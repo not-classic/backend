@@ -40,7 +40,12 @@ public class PaymentService {
     private final PaymentProperties properties;
     private final Clock clock;
 
-    public record Started(Long paymentId, String method, String status, String paymentUrl, String orderStatus) {
+    public record Started(Long paymentId, String method, String status, String paymentUrl, String orderStatus,
+                          String providerReference, String provider) {
+
+        Started(Long paymentId, String method, String status, String paymentUrl, String orderStatus) {
+            this(paymentId, method, status, paymentUrl, orderStatus, null, null);
+        }
     }
 
     public record PaymentState(String orderNumber, String orderStatus, Instant reservationExpiresAt, String paymentStatus,
@@ -50,6 +55,11 @@ public class PaymentService {
     // ---------- Initiation ----------
 
     public Started start(String number, String token, String rawMethod) {
+        return start(number, token, rawMethod, null);
+    }
+
+    /** forcedProvider : impose un prestataire (ex. « fedapay » pour /api/payments/init), sinon routage par moyen de paiement. */
+    public Started start(String number, String token, String rawMethod, String forcedProvider) {
         PayableOrder order = orders.payable(number, token);
         Payment.Method method = parse(rawMethod);
         if (!order.awaitingPayment()) {
@@ -70,15 +80,18 @@ public class PaymentService {
             return new Started(p.getId(), method.name(), p.getStatus().name(), null, "CONFIRMEE");
         }
 
-        PaymentGateway gateway = gateways.forMethod(method);
+        PaymentGateway gateway = forcedProvider == null ? gateways.forMethod(method)
+                : gateways.byProvider(forcedProvider).orElseThrow(() -> ApiException.serviceUnavailable(
+                        "payment.provider-unavailable", "This payment method is temporarily unavailable."));
         Payment p = payments.saveAndFlush(new Payment(order.id(), method, gateway.provider(), order.total(),
                 order.reservationExpiresAt()));
         Initiation init = gateway.initiate(new PaymentRequest(p.getId(), order.number(), order.total(), method,
-                order.email(), order.locale(), properties.frontendUrl() + "/commande/" + order.number(),
+                order.email(), order.customerName(), order.phone(), order.locale(), properties.frontendUrl() + "/commande/" + order.number(),
                 properties.apiUrl() + "/api/v1/webhooks/payments/" + gateway.provider(), order.reservationExpiresAt()));
         p.awaitProvider(init.providerReference(), init.paymentUrl());
         log.info("Payment {} started for order {} via {} ({})", p.getId(), order.number(), gateway.provider(), method);
-        return new Started(p.getId(), method.name(), p.getStatus().name(), init.paymentUrl(), order.status().name());
+        return new Started(p.getId(), method.name(), p.getStatus().name(), init.paymentUrl(), order.status().name(),
+                init.providerReference(), gateway.provider());
     }
 
     // ---------- Webhooks ----------
@@ -95,9 +108,31 @@ public class PaymentService {
             throw ApiException.unauthorized("payment.invalid-signature", "Invalid webhook signature.");
         }
         if (reference == null || reference.isBlank()) {
-            throw ApiException.badRequest("payment.missing-reference", "The notification has no transaction reference.");
+            log.debug("{} webhook without payment reference: acknowledged, ignored", provider);
+            return;
         }
         reconcile(gateway, reference);
+    }
+
+    /**
+     * Retour du client depuis la page du prestataire (callback) : l'état est redemandé au prestataire (le paramètre
+     * status de l'URL n'est jamais cru) ; retourne le numéro de commande pour rediriger vers sa page de suivi.
+     */
+    public java.util.Optional<String> reconcileReference(String provider, String reference) {
+        PaymentGateway gateway = gateways.byProvider(provider)
+                .orElseThrow(() -> ApiException.notFound("payment.unknown-provider", "Unknown payment provider."));
+        java.util.Optional<Payment> payment = payments.findForUpdate(provider, reference);
+        if (payment.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        reconcile(gateway, reference);
+        return java.util.Optional.of(orders.payable(payment.get().getOrderId()).number());
+    }
+
+    /** Statut public d'un paiement (PENDING, PAID, FAILED, CANCELED). */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Payment> find(String provider, String reference) {
+        return payments.findByProviderAndProviderReference(provider, reference);
     }
 
     /** Idempotent : une notification rejouée ou en double ne modifie rien une fois le paiement tranché. */
@@ -116,6 +151,7 @@ public class PaymentService {
             case PENDING -> {
             }
             case FAILED -> p.fail(status.reason() == null ? "Declined" : status.reason(), status.rawPayload());
+            case CANCELED -> p.cancel(status.rawPayload());
             case EXPIRED -> p.expire();
             case SUCCEEDED -> {
                 if (status.amount() == null || !status.amount().equals(p.amount())) {
@@ -140,7 +176,8 @@ public class PaymentService {
         Payment last = payments.findFirstByOrderIdOrderByCreatedAtDesc(order.id()).orElse(null);
         return new PaymentState(order.number(), order.status().name(), order.reservationExpiresAt(),
                 last == null ? null : last.getStatus().name(), last == null ? null : last.getMethod().name(),
-                last == null || last.getStatus() != Payment.Status.ECHOUE ? null : "DECLINED");
+                last == null ? null : last.getStatus() == Payment.Status.ECHOUE ? "DECLINED"
+                        : last.getStatus() == Payment.Status.ANNULE ? "CANCELED" : null);
     }
 
     // ---------- Réactions au cycle de vie de la commande (même transaction) ----------

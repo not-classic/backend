@@ -7,6 +7,25 @@ Dernière mise à jour : 9 décembre 2026.
 **Sprint 3 — Panier, checkout, paiement : fait avec le prestataire simulé.** Reste au Sprint 3 : passerelles réelles
 Mobile Money (CinetPay) et Stripe, à brancher dès réception des clés sandbox. Prochain : Sprint 4.
 
+## FedaPay (Mobile Money Burkina Faso) — fait (9 décembre 2026)
+
+- ``FedaPayService`` (RestClient, ``Authorization: Bearer``) : ``POST /transactions`` (montant entier XOF, ``currency.iso``,
+  ``callback_url``, ``customer`` avec ``phone_number.country = bf``) puis ``POST /transactions/{id}/token`` (lien de paiement) ;
+  ``GET /transactions/{id}`` (statut officiel). ``FedaPayGateway`` branche FedaPay sur l'interface ``PaymentGateway``
+  (``PAYMENT_MOBILE_MONEY_PROVIDER=fedapay``) : Orange Money, Moov Money et **Wave** (nouveau moyen) passent par FedaPay.
+- Endpoints : ``POST /api/payments/init`` (jeton commande), ``POST /api/payments/webhook`` (signature HMAC SHA-256
+  ``X-FedaPay-Signature`` si ``fedapay.webhook-secret`` est renseigné, statut toujours revérifié par ``GET /transactions/{id}``,
+  montant contrôlé, idempotent), ``GET /api/payments/callback`` (retour du client : revérifie puis redirige vers
+  ``/commande/{numéro}``). Ces trois routes seulement sont publiques ; CSRF était déjà désactivé pour toute l'API (JWT sans cookie).
+- La transaction FedaPay est rattachée à la commande dans ``payment`` (``provider = fedapay``, ``provider_reference`` =
+  identifiant FedaPay, unique) ; statut exposé PENDING / PAID / FAILED / CANCELED (nouveau statut ``ANNULE``, migration ``V9``).
+- Configuration : ``fedapay.*`` (``application.yml``), secrets dans ``BACKEND/.env`` (ignoré par Git, chargé par
+  ``spring.config.import``), modèle ``BACKEND/.env.example``.
+- Tests : ``FedaPayServiceTest`` (requêtes HTTP exactes), ``FedaPaySignatureTest``, ``FedaPayPaymentIT`` (approved,
+  double vérification, idempotence, declined, canceled, montant falsifié, callback, accès).
+- Écart : chemins ``/api/payments/*`` hors ``/api/v1`` (demandés explicitement) ; le même traitement reste disponible sous
+  ``/api/v1/orders/{n}/payments`` et ``/api/v1/webhooks/payments/fedapay``.
+
 ## Billets OUR EVENTS et e-mails — fait (9 décembre 2026)
 
 - **Parcours séparés** : commande d'articles (``POST /orders``, livraison) et commande de billets (``POST /checkout/tickets/quote``,

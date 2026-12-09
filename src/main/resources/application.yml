@@ -1,6 +1,11 @@
 spring:
   application:
     name: notclassic-api
+  # Secrets locaux (FedaPay…) : BACKEND/.env, jamais commité. Chargé que l'API soit lancée depuis BACKEND/ ou la racine.
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:BACKEND/.env[.properties]
   profiles:
     default: dev
   jpa:
@@ -38,6 +43,11 @@ spring:
       mail.smtp.connectiontimeout: 10000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
+  # Appels HTTP sortants (FedaPay…) : délais bornés
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 20s
   threads:
     virtual:
       enabled: true
@@ -51,6 +61,13 @@ server:
   compression:
     enabled: true
     mime-types: application/json,application/problem+json
+
+# FedaPay (Mobile Money Burkina Faso, XOF) — clés dans BACKEND/.env ou l'environnement
+fedapay:
+  base-url: ${FEDAPAY_BASE_URL:https://sandbox-api.fedapay.com/v1}
+  secret-key: ${FEDAPAY_SECRET_KEY}
+  webhook-secret: ${FEDAPAY_WEBHOOK_SECRET:}
+  callback-url: ${FEDAPAY_CALLBACK_URL:http://localhost:8080/api/payments/callback}
 
 springdoc:
   api-docs:

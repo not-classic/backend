@@ -27,7 +27,7 @@ public class PaymentGatewayResolver {
 
     public PaymentGateway forMethod(Payment.Method method) {
         String provider = switch (method) {
-            case ORANGE_MONEY, MOOV_MONEY -> properties.mobileMoneyProvider();
+            case ORANGE_MONEY, MOOV_MONEY, WAVE -> properties.mobileMoneyProvider();
             case CARD -> properties.cardProvider();
             case CASH_ON_DELIVERY -> throw new IllegalArgumentException("Cash on delivery has no gateway");
         };

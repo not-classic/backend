@@ -293,7 +293,8 @@ public class OrderService {
 
     /** Ce dont le paiement a besoin : montant, statut, moyens autorisés pour cette adresse et ce mode de livraison. */
     public record PayableOrder(Long id, String number, OrderStatus status, Money total, String email, String locale,
-                               List<String> allowedMethods, Instant reservationExpiresAt) {
+                               List<String> allowedMethods, Instant reservationExpiresAt, String customerName,
+                               String phone) {
 
         public boolean awaitingPayment() {
             return status == OrderStatus.EN_ATTENTE_PAIEMENT;
@@ -312,7 +313,7 @@ public class OrderService {
 
     private PayableOrder toPayable(Order o) {
         return new PayableOrder(o.getId(), o.getNumber(), o.getStatus(), o.total(), o.getEmail(), o.getLocale(),
-                paymentMethods(o), o.getReservationExpiresAt());
+                paymentMethods(o), o.getReservationExpiresAt(), o.getShippingAddress().get("fullName"), o.getPhone());
     }
 
     private List<String> paymentMethods(Order o) {

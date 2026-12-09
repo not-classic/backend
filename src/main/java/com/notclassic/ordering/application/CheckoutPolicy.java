@@ -21,6 +21,7 @@ public class CheckoutPolicy {
 
     public static final String ORANGE_MONEY = "ORANGE_MONEY";
     public static final String MOOV_MONEY = "MOOV_MONEY";
+    public static final String WAVE = "WAVE";
     public static final String CARD = "CARD";
     public static final String CASH_ON_DELIVERY = "CASH_ON_DELIVERY";
 
@@ -50,6 +51,7 @@ public class CheckoutPolicy {
         if (settings.getList("payment.mobile-money.countries").contains(countryCode)) {
             methods.add(ORANGE_MONEY);
             methods.add(MOOV_MONEY);
+            methods.add(WAVE);
         }
         methods.add(CARD);
         if (cashOnDeliveryAllowed(city, methodAllowsCashOnDelivery)) {

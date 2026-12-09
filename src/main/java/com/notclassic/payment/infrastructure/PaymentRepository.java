@@ -20,6 +20,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findAllByOrderIdOrderByCreatedAtDesc(Long orderId);
 
+    Optional<Payment> findByProviderAndProviderReference(String provider, String providerReference);
+
     Optional<Payment> findFirstByOrderIdOrderByCreatedAtDesc(Long orderId);
 
     Page<Payment> findAllByOrderByCreatedAtDesc(Pageable pageable);
