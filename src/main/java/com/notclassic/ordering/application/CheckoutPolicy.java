@@ -49,9 +49,7 @@ public class CheckoutPolicy {
     public List<String> paymentMethods(String countryCode, String city, boolean methodAllowsCashOnDelivery) {
         List<String> methods = new ArrayList<>();
         if (settings.getList("payment.mobile-money.countries").contains(countryCode)) {
-            methods.add(ORANGE_MONEY);
-            methods.add(MOOV_MONEY);
-            methods.add(WAVE);
+            methods.addAll(mobileMoneyMethods());
         }
         methods.add(CARD);
         if (cashOnDeliveryAllowed(city, methodAllowsCashOnDelivery)) {
@@ -59,6 +57,15 @@ public class CheckoutPolicy {
         }
         return methods;
     }
+
+    /** Opérateurs proposés (réglage payment.mobile-money.methods), dans l'ordre affiché ; Orange et Moov par défaut. */
+    List<String> mobileMoneyMethods() {
+        List<String> configured = settings.find("payment.mobile-money.methods").isPresent()
+                ? settings.getList("payment.mobile-money.methods") : List.of(ORANGE_MONEY, MOOV_MONEY);
+        return configured.stream().filter(MOBILE_MONEY::contains).distinct().toList();
+    }
+
+    private static final List<String> MOBILE_MONEY = List.of(ORANGE_MONEY, MOOV_MONEY, WAVE);
 
     boolean cashOnDeliveryAllowed(String city, boolean methodAllowsCashOnDelivery) {
         if (!methodAllowsCashOnDelivery || !settings.getBoolean("checkout.cod.enabled", false)) {

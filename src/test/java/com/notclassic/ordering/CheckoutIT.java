@@ -115,7 +115,7 @@ class CheckoutIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.shippingOptions[0].code").value("COURSIER"))
                 .andExpect(jsonPath("$.shippingOptions[0].free").value(true)) // offert dès 50 000 F
                 .andExpect(jsonPath("$.total.amount").value(50000))
-                .andExpect(jsonPath("$.paymentMethods", contains("ORANGE_MONEY", "MOOV_MONEY", "WAVE", "CARD", "CASH_ON_DELIVERY")))
+                .andExpect(jsonPath("$.paymentMethods", contains("ORANGE_MONEY", "MOOV_MONEY", "CARD", "CASH_ON_DELIVERY")))
                 .andExpect(jsonPath("$.orderable").value(true));
 
         // International : euros au taux fixe, carte uniquement
@@ -134,7 +134,7 @@ class CheckoutIT extends AbstractDemoIntegrationTest {
                         .content("{\"lines\":" + lines(soldOut, 1) + ",\"country\":\"BF\",\"city\":\"Bobo-Dioulasso\"}"))
                 .andExpect(jsonPath("$.lines[0].issue").value("SOLD_OUT"))
                 .andExpect(jsonPath("$.shippingOptions[0].code").value("TRANSPORT"))
-                .andExpect(jsonPath("$.paymentMethods", contains("ORANGE_MONEY", "MOOV_MONEY", "WAVE", "CARD")))
+                .andExpect(jsonPath("$.paymentMethods", contains("ORANGE_MONEY", "MOOV_MONEY", "CARD")))
                 .andExpect(jsonPath("$.orderable").value(false));
         mvc.perform(post("/api/v1/orders").contentType(MediaType.APPLICATION_JSON).content("""
                         {"lines":%s,"email":"a@b.bf","phone":"+22670000000","shippingMethodId":%d,

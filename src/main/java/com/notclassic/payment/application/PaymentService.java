@@ -170,9 +170,37 @@ public class PaymentService {
 
     // ---------- Suivi ----------
 
-    @Transactional(readOnly = true)
+    /** Dernière interrogation du prestataire par paiement : au plus une toutes les RECHECK_INTERVAL. */
+    private final java.util.Map<Long, Instant> lastProviderCheck = new java.util.concurrent.ConcurrentHashMap<>();
+    static final java.time.Duration RECHECK_INTERVAL = java.time.Duration.ofSeconds(5);
+
+    /**
+     * Suivi de la commande (sondé toutes les 3 s par la page de confirmation). Un paiement en attente chez un vrai
+     * prestataire est revérifié auprès de lui (au plus toutes les 5 s) : la commande est confirmée même si le client
+     * a payé dans le widget, fermé la page avant le retour, ou si le webhook n'arrive pas (développement local).
+     */
     public PaymentState state(String number, String token) {
         PayableOrder order = orders.payable(number, token);
+        Payment pending = payments.findFirstByOrderIdOrderByCreatedAtDesc(order.id()).orElse(null);
+        if (pending != null && pending.isPending() && pending.getProviderReference() != null
+                && !COD_PROVIDER.equals(pending.getProvider()) && order.awaitingPayment()) {
+            Instant now = clock.instant();
+            Instant previous = lastProviderCheck.get(pending.getId());
+            if (previous == null || !previous.plus(RECHECK_INTERVAL).isAfter(now)) {
+                lastProviderCheck.put(pending.getId(), now);
+                gateways.byProvider(pending.getProvider()).ifPresent(g -> {
+                    try {
+                        reconcile(g, pending.getProviderReference());
+                    } catch (RuntimeException e) {
+                        log.debug("Status re-check of payment {} failed: {}", pending.getId(), e.getMessage());
+                    }
+                });
+            }
+        }
+        if (lastProviderCheck.size() > 10_000) {
+            lastProviderCheck.clear();
+        }
+        order = orders.payable(order.id());
         Payment last = payments.findFirstByOrderIdOrderByCreatedAtDesc(order.id()).orElse(null);
         return new PaymentState(order.number(), order.status().name(), order.reservationExpiresAt(),
                 last == null ? null : last.getStatus().name(), last == null ? null : last.getMethod().name(),

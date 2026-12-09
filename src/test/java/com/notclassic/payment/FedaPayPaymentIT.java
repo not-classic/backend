@@ -97,14 +97,15 @@ class FedaPayPaymentIT extends AbstractDemoIntegrationTest {
         JsonNode order = order("NC-POLO-1-WHITE-M");
         when(fedaPay.createPayment(any())).thenReturn(new FedaPayService.CreatedPayment(9001L, "https://sandbox-process.fedapay.com/tok_9001"));
 
-        init(order, "WAVE").andExpect(status().isCreated())
+        init(order, "WAVE").andExpect(status().isUnprocessableEntity()); // Wave désactivé par défaut (pas d'encaissement Wave au Burkina chez FedaPay)
+        init(order, "MOOV_MONEY").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.fedaPayTransactionId").value(9001))
                 .andExpect(jsonPath("$.paymentUrl").value("https://sandbox-process.fedapay.com/tok_9001"))
                 .andExpect(jsonPath("$.status").value("PENDING"));
         verify(fedaPay).createPayment(eq(new FedaPayService.OrderPayment(order.get("number").asText(),
                 com.notclassic.shared.domain.Money.xof(26500), "Awa Ouédraogo", "awa@test.bf", "+22670112233")));
         assertThat(paymentStatus(9001)).isEqualTo("EN_ATTENTE");
-        assertThat(jdbc.queryForObject("select method from payment where provider_reference = '9001'", String.class)).isEqualTo("WAVE");
+        assertThat(jdbc.queryForObject("select method from payment where provider_reference = '9001'", String.class)).isEqualTo("MOOV_MONEY");
 
         // Signature invalide : refusée, aucune vérification lancée
         webhook("transaction.approved", 9001, false).andExpect(status().isUnauthorized());
@@ -174,13 +175,42 @@ class FedaPayPaymentIT extends AbstractDemoIntegrationTest {
         // Le moyen de paiement du site passe aussi par FedaPay (routage Mobile Money)
         when(fedaPay.createPayment(any())).thenReturn(new FedaPayService.CreatedPayment(9104L, "https://sandbox-process.fedapay.com/d"));
         mvc.perform(post("/api/v1/orders/" + number + "/payments").header("X-Order-Token", token)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"method\":\"WAVE\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"method\":\"ORANGE_MONEY\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.paymentUrl").value("https://sandbox-process.fedapay.com/d"));
         fedaPaySays(9104, "approved", 26500);
         mvc.perform(get("/api/payments/callback").param("id", "9104"))
                 .andExpect(status().isFound());
         assertThat(orderStatus(order)).isEqualTo("PAYEE");
+    }
+
+    /** Paiement fait dans le widget, sans webhook ni retour navigateur : le suivi de la commande le constate. */
+    @Test
+    void orderStatusPollingRechecksFedaPayWhenNoWebhookArrives() throws Exception {
+        JsonNode order = order("NC-TSHIRT-4-BLACK-XS");
+        String number = order.get("number").asText();
+        String token = order.get("accessToken").asText();
+        when(fedaPay.createPayment(any())).thenReturn(new FedaPayService.CreatedPayment(9201L, "https://sandbox-process.fedapay.com/w"));
+        mvc.perform(post("/api/v1/orders/" + number + "/payments").header("X-Order-Token", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"method\":\"ORANGE_MONEY\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.provider").value("fedapay"))
+                .andExpect(jsonPath("$.providerReference").value("9201"));
+
+        fedaPaySays(9201, "pending", 0);
+        mvc.perform(get("/api/v1/orders/" + number + "/status").header("X-Order-Token", token))
+                .andExpect(jsonPath("$.orderStatus").value("EN_ATTENTE_PAIEMENT"));
+
+        long expected = jdbc.queryForObject("select total_minor from customer_order where number = ?", Long.class, number);
+        fedaPaySays(9201, "approved", expected);
+        // Revérification limitée à une toutes les 5 s par paiement
+        mvc.perform(get("/api/v1/orders/" + number + "/status").header("X-Order-Token", token))
+                .andExpect(jsonPath("$.orderStatus").value("EN_ATTENTE_PAIEMENT"));
+        Thread.sleep(5_200);
+        mvc.perform(get("/api/v1/orders/" + number + "/status").header("X-Order-Token", token))
+                .andExpect(jsonPath("$.orderStatus").value("PAYEE"))
+                .andExpect(jsonPath("$.paymentStatus").value("CONFIRME"));
+        verify(fedaPay, times(2)).getTransactionStatus(9201L);
     }
 
     @Test

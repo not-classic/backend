@@ -101,6 +101,9 @@ public class SettingsService {
             require(value.equals("true") || value.equals("false"), key, "must be true or false");
         } else if (key.endsWith(".email")) {
             require(value.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"), key, "must be an e-mail address");
+        } else if (key.equals("payment.mobile-money.methods")) {
+            require(value.matches("^(ORANGE_MONEY|MOOV_MONEY|WAVE)(,(ORANGE_MONEY|MOOV_MONEY|WAVE))*$"), key,
+                    "must list ORANGE_MONEY, MOOV_MONEY and/or WAVE separated by commas");
         } else if (key.endsWith(".countries")) {
             require(value.matches("^[A-Z]{2}(,[A-Z]{2})*$"), key, "must be ISO country codes separated by commas");
         } else if (key.startsWith("currency.rate.")) {
