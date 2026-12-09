@@ -29,7 +29,9 @@ class FlywaySchemaIT extends AbstractIntegrationTest {
             // V5 : identités Google / Apple, modèles 3D du Studio
             "user_identity", "garment_model",
             // V6 : OUR EVENTS
-            "event", "event_ticket_tier");
+            "event", "event_ticket_tier",
+            // V8 : billets nominatifs à QR code
+            "ticket");
 
     @Autowired
     JdbcTemplate jdbc;

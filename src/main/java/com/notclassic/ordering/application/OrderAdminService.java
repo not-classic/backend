@@ -40,6 +40,9 @@ public class OrderAdminService {
     /** Statuts posés par le paiement uniquement, jamais à la main. */
     private static final Set<OrderStatus> PAYMENT_DRIVEN = Set.of(OrderStatus.PAYEE, OrderStatus.CONFIRMEE);
 
+    /** Une commande de billets ne se produit ni ne s'expédie : annulation (avant paiement) ou remboursement. */
+    private static final Set<OrderStatus> TICKET_STATES = Set.of(OrderStatus.ANNULEE, OrderStatus.REMBOURSEE);
+
     private final OrderRepository orders;
     private final InventoryEffects inventory;
     private final ShipmentService shipments;
@@ -51,7 +54,7 @@ public class OrderAdminService {
     public PageResponse<AdminOrderSummary> search(OrderStatus status, String q, Pageable pageable) {
         String query = q == null || q.isBlank() ? null : q.trim();
         return PageResponse.of(orders.search(status, query, pageable), o -> new AdminOrderSummary(o.getId(),
-                o.getNumber(), o.getStatus().name(), o.getCreatedAt(), o.getShippingAddress().get("fullName"), o.getEmail(),
+                o.getNumber(), o.getKind().name(), o.getStatus().name(), o.getCreatedAt(), o.getShippingAddress().get("fullName"), o.getEmail(),
                 o.shippingCity(), MoneyDto.from(o.total()), o.getItems().stream().mapToInt(OrderItem::getQuantity).sum()));
     }
 
@@ -72,6 +75,9 @@ public class OrderAdminService {
             throw ApiException.unprocessable("order.payment-driven-status", target + " is set by the payment, not manually.");
         }
         Order o = orders.findForUpdate(id).orElseThrow(OrderService::notFound);
+        if (o.isTicketOrder() && !TICKET_STATES.contains(target)) {
+            throw ApiException.conflict("order.invalid-transition", "A ticket order cannot be " + target + ".");
+        }
         OrderStatus from = o.getStatus();
         Instant now = clock.instant();
         try {
@@ -123,11 +129,13 @@ public class OrderAdminService {
     private AdminOrderDetail toDetail(Order o) {
         ShipmentDto shipment = shipments.find(o.getId()).map(s -> new ShipmentDto(s.carrier(), s.trackingNumber(),
                 s.trackingUrl(), s.status(), s.shippedAt(), s.deliveredAt())).orElse(null);
-        return new AdminOrderDetail(o.getId(), o.getNumber(), o.getStatus().name(),
+        return new AdminOrderDetail(o.getId(), o.getNumber(), o.getKind().name(), o.getStatus().name(),
                 o.getStatus().nextStates().stream().filter(s -> !PAYMENT_DRIVEN.contains(s))
+                        .filter(s -> !o.isTicketOrder() || TICKET_STATES.contains(s))
                         .sorted(Comparator.comparingInt(Enum::ordinal)).map(Enum::name).toList(),
                 o.getCreatedAt(), o.getUpdatedAt(), o.getUserId(), o.getEmail(), o.getPhone(), o.getLocale(),
-                o.getShippingAddress(), shipping.methodName(o.getShippingMethodId(), Locale.FRENCH).orElse(null),
+                o.getShippingAddress(), o.getShippingMethodId() == null ? null
+                        : shipping.methodName(o.getShippingMethodId(), Locale.FRENCH).orElse(null),
                 null, OrderService.items(o), MoneyDto.from(o.subtotal()), MoneyDto.from(o.shippingFee()),
                 MoneyDto.from(o.discount()), MoneyDto.from(o.total()), o.getPaidAt(), o.getCancelledAt(),
                 o.getReservationExpiresAt(), o.getNotes(), shipment);

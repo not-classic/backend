@@ -98,19 +98,23 @@ class CheckoutIT extends AbstractDemoIntegrationTest {
     void quoteRecomputesPricesShippingAndPaymentMethodsByCountry() throws Exception {
         long poloM = variant("NC-POLO-1-WHITE-M");
         long teeL = variant("NC-TSHIRT-4-BLACK-L");
-        String lines = "[{\"variantId\":" + poloM + ",\"quantity\":2},{\"ticketTierId\":" + teeTier() + ",\"variantId\":" + teeL + ",\"quantity\":1}]";
+        String lines = "[{\"variantId\":" + poloM + ",\"quantity\":2}]";
+
+        // Les billets ont leur propre parcours
+        mvc.perform(post("/api/v1/checkout/quote").contentType(MediaType.APPLICATION_JSON).content("{\"lines\":[{\"ticketTierId\":"
+                        + teeTier() + ",\"variantId\":" + teeL + ",\"quantity\":1}],\"country\":\"BF\",\"city\":\"Ouagadougou\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("order.tickets-separate"));
 
         mvc.perform(post("/api/v1/checkout/quote").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lines\":" + lines + ",\"country\":\"BF\",\"city\":\"ouagadougou\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currency").value("XOF"))
                 .andExpect(jsonPath("$.lines[0].unitPrice.amount").value(25000))
-                .andExpect(jsonPath("$.lines[1].kind").value("TICKET"))
-                .andExpect(jsonPath("$.lines[1].unitPrice.amount").value(22000))
-                .andExpect(jsonPath("$.subtotal.amount").value(72000))
+                .andExpect(jsonPath("$.subtotal.amount").value(50000))
                 .andExpect(jsonPath("$.shippingOptions[0].code").value("COURSIER"))
                 .andExpect(jsonPath("$.shippingOptions[0].free").value(true)) // offert dès 50 000 F
-                .andExpect(jsonPath("$.total.amount").value(72000))
+                .andExpect(jsonPath("$.total.amount").value(50000))
                 .andExpect(jsonPath("$.paymentMethods", contains("ORANGE_MONEY", "MOOV_MONEY", "CARD", "CASH_ON_DELIVERY")))
                 .andExpect(jsonPath("$.orderable").value(true));
 
@@ -144,15 +148,15 @@ class CheckoutIT extends AbstractDemoIntegrationTest {
     void mobileMoneyPaymentThroughSignedWebhookCommitsStockAndTickets() throws Exception {
         long poloM = variant("NC-POLO-1-WHITE-M");
         long teeL = variant("NC-TSHIRT-4-BLACK-L");
-        long tier = teeTier();
         int[] poloBefore = stock(poloM);
         int[] teeBefore = stock(teeL);
-        int soldBefore = jdbc.queryForObject("select sold_quantity from event_ticket_tier where id = ?", Integer.class, tier);
 
-        JsonNode order = createOrder("[{\"variantId\":" + poloM + ",\"quantity\":2},{\"ticketTierId\":" + tier
-                + ",\"variantId\":" + teeL + ",\"quantity\":1}]", "Ouagadougou", ouagaCourier(), null);
+        JsonNode order = createOrder("[{\"variantId\":" + poloM + ",\"quantity\":2},{\"variantId\":" + teeL
+                + ",\"quantity\":1}]", "Ouagadougou", ouagaCourier(), null);
         assertThat(order.get("number").asText()).matches("^NC-\\d{8}-[A-Z0-9]{4}$");
-        assertThat(order.at("/total/amount").asLong()).isEqualTo(72000);
+        long expected = 50000 + jdbc.queryForObject("select coalesce(v.price_override_minor, p.base_price_minor) from product_variant v "
+                + "join product p on p.id = v.product_id where v.id = ?", Long.class, teeL);
+        assertThat(order.at("/total/amount").asLong()).isEqualTo(expected);
         assertThat(stock(poloM)[1]).isEqualTo(poloBefore[1] + 2); // réservé 15 min
         assertThat(stock(teeL)[1]).isEqualTo(teeBefore[1] + 1);
 
@@ -193,8 +197,6 @@ class CheckoutIT extends AbstractDemoIntegrationTest {
 
         assertThat(stock(poloM)).containsExactly(poloBefore[0] - 2, poloBefore[1]);
         assertThat(stock(teeL)).containsExactly(teeBefore[0] - 1, teeBefore[1]);
-        assertThat(jdbc.queryForObject("select sold_quantity from event_ticket_tier where id = ?", Integer.class, tier))
-                .isEqualTo(soldBefore + 1);
         assertThat(jdbc.queryForObject("select count(*) from payment p join customer_order o on o.id = p.order_id "
                 + "where o.number = ? and p.status = 'CONFIRME'", Integer.class, order.get("number").asText())).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from stock_movement m join customer_order o on o.id = m.order_id "
@@ -203,7 +205,7 @@ class CheckoutIT extends AbstractDemoIntegrationTest {
         mvc.perform(get("/api/v1/orders/" + order.get("number").asText() + "/confirmation").header(TOKEN, order.get("accessToken").asText()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("awa@test.bf"))
-                .andExpect(jsonPath("$.items[1].kind").value("TICKET"))
+                .andExpect(jsonPath("$.kind").value("MERCHANDISE"))
                 .andExpect(jsonPath("$.items[1].sizeLabel").value("L"))
                 .andExpect(jsonPath("$.whatsappUrl").value(containsString("whatsapp")));
 

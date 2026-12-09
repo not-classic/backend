@@ -2,7 +2,8 @@
 spring:
   mail:
     host: localhost
-    port: 1025
+    # GreenMail (tests) : jamais le Mailpit du poste de dev
+    port: 3025
 
 notclassic:
   jwt:

@@ -79,7 +79,12 @@ public class Order extends BaseEntity {
     @Column(name = "shipping_country", nullable = false, length = 2)
     private String shippingCountry;
 
-    @Column(name = "shipping_method_id", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private OrderKind kind = OrderKind.MERCHANDISE;
+
+    /** Null pour une commande de billets (rien à livrer). */
+    @Column(name = "shipping_method_id")
     private Long shippingMethodId;
 
     @Column(name = "promo_code_id")
@@ -122,16 +127,21 @@ public class Order extends BaseEntity {
     private List<OrderItem> items = new ArrayList<>();
 
     /** Paramètres de création : montants déjà calculés par le service (prix recalculés serveur). */
-    public record Draft(Long userId, String email, String phone, String locale, Map<String, String> shippingAddress,
-                        String shippingCountry, Long shippingMethodId, Long promoCodeId, Money shippingFee,
-                        Money discount, Instant reservationExpiresAt) {
+    public record Draft(OrderKind kind, Long userId, String email, String phone, String locale,
+                        Map<String, String> shippingAddress, String shippingCountry, Long shippingMethodId,
+                        Long promoCodeId, Money shippingFee, Money discount, Instant reservationExpiresAt) {
     }
 
     public static Order create(Draft d, List<OrderItem> items, String accessTokenHash, Instant now) {
         if (items.isEmpty()) {
             throw new IllegalArgumentException("An order needs at least one item");
         }
+        boolean tickets = items.stream().allMatch(i -> i.kind() == OrderItem.Kind.TICKET);
+        if (d.kind() == OrderKind.TICKETS ? !tickets : items.stream().anyMatch(i -> i.kind() == OrderItem.Kind.TICKET)) {
+            throw new IllegalArgumentException("Tickets and items are ordered separately");
+        }
         Order o = new Order();
+        o.kind = d.kind();
         o.number = newNumber(now);
         o.userId = d.userId();
         o.email = d.email();
@@ -217,6 +227,10 @@ public class Order extends BaseEntity {
 
     public Money total() {
         return Money.of(totalMinor, currencyCode());
+    }
+
+    public boolean isTicketOrder() {
+        return kind == OrderKind.TICKETS;
     }
 
     public String shippingCity() {

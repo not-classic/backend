@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${en} ? 'en' : 'fr'">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><title th:text="${number}">NOT CLASSIC</title></head>
+<body style="margin:0;padding:0;background:#f3f3f0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f3f0;">
+  <tr><td align="center" style="padding:24px 12px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;">
+      <tr><td><div th:replace="~{mail/fragments :: header}"></div></td></tr>
+      <tr>
+        <td style="padding:36px 32px 8px 32px;font-family:Arial,sans-serif;color:#111111;">
+          <p style="margin:0 0 6px 0;font-size:12px;letter-spacing:2px;color:#777777;" th:text="(${en} ? 'ORDER ' : 'COMMANDE ') + ${number}">COMMANDE</p>
+          <h1 style="margin:0;font-family:Arial Black,Impact,Arial,sans-serif;font-size:30px;line-height:1.05;text-transform:uppercase;"
+              th:text="${en} ? 'It\'s on its way.' : 'Elle est en route.'">Elle est en route.</h1>
+          <p style="margin:16px 0 0 0;font-size:14px;line-height:1.6;color:#444444;">
+            <span th:text="${en} ? 'Your order has left the studio.' : 'Ta commande a quitté l’atelier.'"></span>
+            <span th:if="${carrier}"><br><strong th:text="${en} ? 'Carrier: ' : 'Transporteur : '"></strong><span th:text="${carrier}"></span></span>
+            <span th:if="${trackingNumber}"><br><strong th:text="${en} ? 'Tracking: ' : 'Suivi : '"></strong><span th:text="${trackingNumber}"></span></span>
+          </p>
+          <p th:if="${trackingUrl}" style="margin:20px 0 0 0;">
+            <a th:href="${trackingUrl}" style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;letter-spacing:2px;font-size:12px;padding:14px 22px;" th:text="${en} ? 'TRACK MY PARCEL' : 'SUIVRE MON COLIS'">SUIVRE</a>
+          </p>
+        </td>
+      </tr>
+      <tr><td style="padding:24px 32px 32px 32px;"><div th:replace="~{mail/fragments :: items}"></div></td></tr>
+      <tr><td><div th:replace="~{mail/fragments :: footer}"></div></td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

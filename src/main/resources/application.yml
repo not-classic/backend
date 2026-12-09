@@ -69,6 +69,12 @@ notclassic:
     google-client-id: ${GOOGLE_CLIENT_ID:}
     apple-client-id: ${APPLE_CLIENT_ID:}
     apple-redirect-uri: ${APPLE_REDIRECT_URI:}
+  # E-mails transactionnels (SMTP : Mailpit en dev, voir spring.mail)
+  mail:
+    from: ${MAIL_FROM:NOT CLASSIC <no-reply@notclassic.local>}
+  # Clé HMAC des QR codes des billets (obligatoire en prod : TICKET_SIGNING_SECRET)
+  tickets:
+    signing-secret: ${TICKET_SIGNING_SECRET:}
   # Paiement : prestataire par famille de moyens (fake en dev ; cinetpay / stripe quand les clés sandbox sont fournies)
   payment:
     mobile-money-provider: ${PAYMENT_MOBILE_MONEY_PROVIDER:fake}

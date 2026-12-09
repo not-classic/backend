@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${en} ? 'en' : 'fr'">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><title th:text="${number}">NOT CLASSIC</title></head>
+<body style="margin:0;padding:0;background:#f3f3f0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f3f0;">
+  <tr><td align="center" style="padding:24px 12px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;">
+      <tr><td><div th:replace="~{mail/fragments :: header}"></div></td></tr>
+      <tr>
+        <td style="padding:36px 32px 8px 32px;font-family:Arial,sans-serif;color:#111111;">
+          <p style="margin:0 0 6px 0;font-size:12px;letter-spacing:2px;color:#777777;" th:text="(${en} ? 'ORDER ' : 'COMMANDE ') + ${number}">COMMANDE</p>
+          <h1 style="margin:0;font-family:Arial Black,Impact,Arial,sans-serif;font-size:30px;line-height:1.05;text-transform:uppercase;">You didn't just buy a shirt.<br><span style="color:#E30613;">You joined a mindset.</span></h1>
+          <p style="margin:18px 0 0 0;font-size:15px;line-height:1.5;">Welcome to NOT CLASSIC MINDSET. Think different. Wear different.</p>
+          <p style="margin:14px 0 0 0;font-size:14px;line-height:1.5;color:#444444;" th:if="${cashOnDelivery}"
+             th:text="${en} ? 'Your order is confirmed: you will pay the courier on delivery (cash or Mobile Money).' : 'Ta commande est confirmée : tu paieras le coursier à la livraison (espèces ou Mobile Money).'"></p>
+          <p style="margin:14px 0 0 0;font-size:14px;line-height:1.5;color:#444444;" th:unless="${cashOnDelivery}"
+             th:text="${en} ? 'Payment received. We are preparing your order; you will get an e-mail when it ships.' : 'Paiement reçu. On prépare ta commande ; tu recevras un e-mail à son expédition.'"></p>
+        </td>
+      </tr>
+      <tr><td style="padding:24px 32px 8px 32px;"><div th:replace="~{mail/fragments :: items}"></div></td></tr>
+      <tr>
+        <td style="padding:20px 32px 32px 32px;font-family:Arial,sans-serif;font-size:13px;line-height:1.5;color:#444444;">
+          <strong style="color:#111111;" th:text="${en} ? 'Delivery' : 'Livraison'">Livraison</strong><br>
+          <span th:text="${customer}"></span> · <span th:text="${phone}"></span><br>
+          <span th:text="${address}"></span><br>
+          <span th:if="${shippingMethod}" th:text="${shippingMethod}"></span>
+          <p style="margin:20px 0 0 0;"><a th:href="${orderUrl}" style="color:#111111;font-weight:bold;" th:text="${en} ? 'Follow my order' : 'Suivre ma commande'">Suivre</a></p>
+        </td>
+      </tr>
+      <tr><td><div th:replace="~{mail/fragments :: footer}"></div></td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

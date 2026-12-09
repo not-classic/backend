@@ -46,6 +46,23 @@ public final class OrderDtos {
             @Size(max = 40) String promoCode) {
     }
 
+    /** Billets : ni adresse ni livraison ; le pays fixe la devise et les moyens de paiement. */
+    public record TicketQuoteRequest(
+            @NotEmpty @Size(max = 30) List<@Valid @NotNull LineRequest> lines,
+            @NotBlank @Pattern(regexp = "^[A-Z]{2}$") String country,
+            @Size(max = 40) String promoCode) {
+    }
+
+    public record TicketOrderRequest(
+            @NotEmpty @Size(max = 30) List<@Valid @NotNull LineRequest> lines,
+            @NotBlank @Size(max = 200) String fullName,
+            @NotBlank @Email @Size(max = 254) String email,
+            @NotBlank @Pattern(regexp = "^\\+?[0-9 ]{8,20}$") String phone,
+            @NotBlank @Pattern(regexp = "^[A-Z]{2}$") String country,
+            @Size(max = 40) String promoCode,
+            @Pattern(regexp = "^(fr|en)$") String locale) {
+    }
+
     public record CreateOrderRequest(
             @NotEmpty @Size(max = 30) List<@Valid @NotNull LineRequest> lines,
             @NotBlank @Email @Size(max = 254) String email,
@@ -86,20 +103,20 @@ public final class OrderDtos {
                                MoneyDto unitPrice, MoneyDto total, String imageUrl, String productSlug) {
     }
 
-    public record OrderDetailDto(String number, String status, Instant createdAt, String email, String phone,
+    public record OrderDetailDto(String number, String kind, String status, Instant createdAt, String email, String phone,
                                  Map<String, String> shippingAddress, String shippingMethod, List<OrderItemDto> items,
                                  MoneyDto subtotal, MoneyDto shippingFee, MoneyDto discount, MoneyDto total,
                                  Instant paidAt, Instant reservationExpiresAt, List<String> paymentMethods,
                                  String whatsappUrl) {
     }
 
-    public record OrderSummaryDto(String number, String status, Instant createdAt, MoneyDto total, int itemCount,
+    public record OrderSummaryDto(String number, String kind, String status, Instant createdAt, MoneyDto total, int itemCount,
                                   String firstItemImageUrl) {
     }
 
     // ---------- Back-office ----------
 
-    public record AdminOrderSummary(Long id, String number, String status, Instant createdAt, String customer,
+    public record AdminOrderSummary(Long id, String number, String kind, String status, Instant createdAt, String customer,
                                     String email, String city, MoneyDto total, int itemCount) {
     }
 
@@ -107,7 +124,7 @@ public final class OrderDtos {
                               Instant shippedAt, Instant deliveredAt) {
     }
 
-    public record AdminOrderDetail(Long id, String number, String status, List<String> nextStates, Instant createdAt,
+    public record AdminOrderDetail(Long id, String number, String kind, String status, List<String> nextStates, Instant createdAt,
                                    Instant updatedAt, Long userId, String email, String phone, String locale,
                                    Map<String, String> shippingAddress, String shippingMethod, String promoCode,
                                    List<OrderItemDto> items, MoneyDto subtotal, MoneyDto shippingFee, MoneyDto discount,

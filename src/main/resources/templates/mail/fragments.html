@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- En-tête commun : bandeau noir, logotype, rupture rouge -->
+<table th:fragment="header" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#111111;">
+  <tr>
+    <td style="padding:32px 32px 24px 32px;">
+      <a th:href="${siteUrl}" style="text-decoration:none;color:#ffffff;font-family:Arial Black,Impact,Arial,sans-serif;font-size:22px;letter-spacing:2px;">NOT CLASSIC</a>
+      <div style="width:40px;height:3px;background:#E30613;margin-top:10px;"></div>
+    </td>
+  </tr>
+</table>
+
+<!-- Récapitulatif des articles et totaux -->
+<div th:fragment="items">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e5e5e5;">
+    <tr th:each="i : ${items}">
+      <td width="72" style="padding:14px 12px 14px 0;border-bottom:1px solid #e5e5e5;vertical-align:top;">
+        <img th:if="${i.imageUrl}" th:src="${i.imageUrl}" width="60" alt="" style="display:block;width:60px;height:auto;background:#d6d5d1;">
+      </td>
+      <td style="padding:14px 0;border-bottom:1px solid #e5e5e5;vertical-align:top;font-family:Arial,sans-serif;font-size:14px;color:#111111;">
+        <strong th:text="${i.name}">Produit</strong><br>
+        <span style="color:#777777;font-size:12px;" th:text="${i.detail}">Noir · M · × 1</span>
+      </td>
+      <td align="right" style="padding:14px 0;border-bottom:1px solid #e5e5e5;vertical-align:top;font-family:Arial,sans-serif;font-size:14px;white-space:nowrap;" th:text="${i.total}">15 000 F CFA</td>
+    </tr>
+  </table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;font-family:Arial,sans-serif;font-size:14px;color:#111111;">
+    <tr><td style="padding:3px 0;color:#777777;" th:text="${en} ? 'Subtotal' : 'Sous-total'">Sous-total</td><td align="right" th:text="${subtotal}"></td></tr>
+    <tr th:unless="${tickets}"><td style="padding:3px 0;color:#777777;" th:text="${en} ? 'Delivery' : 'Livraison'">Livraison</td><td align="right" th:text="${shippingFee}"></td></tr>
+    <tr th:if="${discount}"><td style="padding:3px 0;color:#777777;" th:text="${en} ? 'Discount' : 'Remise'">Remise</td><td align="right" th:text="'− ' + ${discount}"></td></tr>
+    <tr><td style="padding:10px 0 0 0;font-weight:bold;">TOTAL</td><td align="right" style="padding:10px 0 0 0;font-size:20px;font-weight:bold;" th:text="${total}"></td></tr>
+  </table>
+</div>
+
+<!-- Pied : rejoindre la communauté, slogan -->
+<table th:fragment="footer" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#111111;">
+  <tr>
+    <td style="padding:28px 32px;font-family:Arial,sans-serif;font-size:12px;color:#9c9c9c;">
+      <a th:if="${whatsappUrl}" th:href="${whatsappUrl}" style="display:inline-block;background:#E30613;color:#ffffff;text-decoration:none;font-weight:bold;letter-spacing:2px;font-size:12px;padding:14px 22px;margin-bottom:18px;">JOIN NOT CLASSIC MINDSET</a>
+      <div style="color:#ffffff;font-family:Arial Black,Impact,Arial,sans-serif;font-size:14px;letter-spacing:1px;">THINK DIFFERENT. WEAR DIFFERENT.</div>
+      <div style="margin-top:8px;" th:text="${en} ? 'Ouagadougou — Burkina Faso. You receive this e-mail about your order.' : 'Ouagadougou — Burkina Faso. Tu reçois cet e-mail au sujet de ta commande.'"></div>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

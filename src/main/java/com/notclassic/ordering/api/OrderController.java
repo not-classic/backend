@@ -67,6 +67,19 @@ public class OrderController {
         return orders.create(request, LocaleContextHolder.getLocale());
     }
 
+    @Operation(summary = "Tickets checkout: server-side prices, promo code and payment methods (no delivery)")
+    @PostMapping("/checkout/tickets/quote")
+    public QuoteResponse quoteTickets(@Valid @RequestBody com.notclassic.ordering.api.dto.OrderDtos.TicketQuoteRequest request) {
+        return orders.quoteTickets(request, LocaleContextHolder.getLocale());
+    }
+
+    @Operation(summary = "Create a ticket order (tickets are issued with a signed QR code once paid)")
+    @PostMapping("/orders/tickets")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CreatedOrder createTicketOrder(@Valid @RequestBody com.notclassic.ordering.api.dto.OrderDtos.TicketOrderRequest request) {
+        return orders.createTicketOrder(request, LocaleContextHolder.getLocale());
+    }
+
     @Operation(summary = "Order recap (guest token or owner) with the WhatsApp community link once placed")
     @GetMapping("/orders/{number}/confirmation")
     public OrderDetailDto confirmation(@PathVariable String number,

@@ -17,10 +17,10 @@ class OrderTest {
     private final Instant now = Instant.parse("2026-12-09T10:00:00Z");
 
     private Order order() {
-        return Order.create(new Order.Draft(null, "a@b.bf", "+22670000000", "fr", Map.of("city", "Ouagadougou"), "BF", 1L,
-                        null, Money.xof(1500), Money.xof(5000), now.plusSeconds(900)),
+        return Order.create(new Order.Draft(OrderKind.MERCHANDISE, null, "a@b.bf", "+22670000000", "fr",
+                        Map.of("city", "Ouagadougou"), "BF", 1L, null, Money.xof(1500), Money.xof(5000), now.plusSeconds(900)),
                 List.of(OrderItem.product(1L, "Mindset Polo", "SKU", "M", "Blanc", 2, Money.xof(25000), null),
-                        OrderItem.ticket(3L, null, "Night — Entry", null, null, null, 1, Money.xof(10000), null)),
+                        OrderItem.product(2L, "Essential Tee", "SKU2", "L", "Noir", 1, Money.xof(10000), null)),
                 "a".repeat(64), now);
     }
 
@@ -31,13 +31,30 @@ class OrderTest {
         assertThat(o.total()).isEqualTo(Money.xof(60000 + 1500 - 5000));
         assertThat(o.getNumber()).matches("^NC-20261209-[A-Z0-9]{4}$");
         assertThat(o.getStatus()).isEqualTo(OrderStatus.EN_ATTENTE_PAIEMENT);
-        assertThat(o.getItems().get(1).kind()).isEqualTo(OrderItem.Kind.TICKET);
-        assertThat(o.getItems().get(1).getSizeLabel()).isEqualTo("-");
+        assertThat(o.getKind()).isEqualTo(OrderKind.MERCHANDISE);
+    }
+
+    @Test
+    void ticketsAndItemsAreNeverMixed() {
+        OrderItem ticket = OrderItem.ticket(3L, null, "Night — Entry", null, null, null, 2, Money.xof(10000), null);
+        Order tickets = Order.create(new Order.Draft(OrderKind.TICKETS, null, "a@b.bf", "1", "fr", Map.of("fullName", "A"),
+                "BF", null, null, Money.xof(0), null, now.plusSeconds(900)), List.of(ticket), "h", now);
+        assertThat(tickets.isTicketOrder()).isTrue();
+        assertThat(tickets.total()).isEqualTo(Money.xof(20000));
+        assertThat(tickets.getItems().getFirst().getSizeLabel()).isEqualTo("-");
+
+        OrderItem product = OrderItem.product(1L, "Polo", null, "M", "Blanc", 1, Money.xof(25000), null);
+        assertThatThrownBy(() -> Order.create(new Order.Draft(OrderKind.MERCHANDISE, null, "a@b.bf", "1", "fr", Map.of(), "BF", 1L,
+                null, Money.xof(0), null, null), List.of(product, OrderItem.ticket(3L, null, "T", null, null, null, 1, Money.xof(1), null)), "h", now))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Order.create(new Order.Draft(OrderKind.TICKETS, null, "a@b.bf", "1", "fr", Map.of(), "BF", null,
+                null, Money.xof(0), null, null), List.of(product), "h", now))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void discountNeverExceedsSubtotal() {
-        Order o = Order.create(new Order.Draft(null, "a@b.bf", "1", "fr", Map.of(), "BF", 1L, 9L, Money.xof(0),
+        Order o = Order.create(new Order.Draft(OrderKind.MERCHANDISE, null, "a@b.bf", "1", "fr", Map.of(), "BF", 1L, 9L, Money.xof(0),
                 Money.xof(999_999), null), List.of(OrderItem.product(1L, "X", null, "M", "N", 1, Money.xof(10000), null)), "h", now);
         assertThat(o.discount()).isEqualTo(Money.xof(10000));
         assertThat(o.total()).isEqualTo(Money.xof(0));

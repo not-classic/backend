@@ -12,6 +12,10 @@ import com.notclassic.ordering.api.dto.OrderDtos.QuoteLine;
 import com.notclassic.ordering.api.dto.OrderDtos.QuoteRequest;
 import com.notclassic.ordering.api.dto.OrderDtos.QuoteResponse;
 import com.notclassic.ordering.api.dto.OrderDtos.ShippingOptionDto;
+import com.notclassic.ordering.api.dto.OrderDtos.TicketOrderRequest;
+import com.notclassic.ordering.api.dto.OrderDtos.TicketQuoteRequest;
+import com.notclassic.ordering.domain.OrderEvents.TicketLine;
+import com.notclassic.ordering.domain.OrderKind;
 import com.notclassic.ordering.domain.InvalidOrderTransitionException;
 import com.notclassic.ordering.domain.Order;
 import com.notclassic.ordering.domain.OrderEvents.OrderCancelledEvent;
@@ -72,6 +76,7 @@ public class OrderService {
     /** Prix recalculés, livraison selon l'adresse, code promo, moyens de paiement : rien n'est réservé. */
     @Transactional(readOnly = true)
     public QuoteResponse quote(QuoteRequest req, Locale locale) {
+        requireKind(req.lines(), OrderKind.MERCHANDISE);
         CurrencyCode currency = policy.currencyFor(req.country());
         CurrencyConverter fx = policy.converter();
         List<QuoteLine> lines = new ArrayList<>();
@@ -107,6 +112,7 @@ public class OrderService {
     // ---------- Création ----------
 
     public CreatedOrder create(CreateOrderRequest req, Locale requestLocale) {
+        requireKind(req.lines(), OrderKind.MERCHANDISE);
         Locale locale = req.locale() != null ? Locale.forLanguageTag(req.locale()) : requestLocale;
         String country = req.address().country();
         String city = req.address().city().trim();
@@ -122,7 +128,7 @@ public class OrderService {
 
         Instant now = clock.instant();
         String token = TokenGenerator.newToken();
-        Order order = Order.create(new Order.Draft(CurrentUser.idOrNull(), req.email().trim().toLowerCase(Locale.ROOT),
+        Order order = Order.create(new Order.Draft(OrderKind.MERCHANDISE, CurrentUser.idOrNull(), req.email().trim().toLowerCase(Locale.ROOT),
                 req.phone().replace(" ", ""), locale.getLanguage().equals("en") ? "en" : "fr", address(req), country,
                 method.id(), promo == null ? null : promo.promoCodeId(), method.fee(),
                 promo == null ? null : promo.discount(), now.plus(policy.reservationDuration())), items,
@@ -135,6 +141,73 @@ public class OrderService {
         log.info("Order {} created: {} {} ({} lines)", order.getNumber(), order.getTotalMinor(), order.getCurrency(), items.size());
         return new CreatedOrder(order.getNumber(), token, order.getStatus().name(), MoneyDto.from(order.total()),
                 order.getReservationExpiresAt(), policy.paymentMethods(country, city, method.cashOnDelivery()));
+    }
+
+    // ---------- Billets : parcours séparé, sans adresse ni livraison ----------
+
+    @Transactional(readOnly = true)
+    public QuoteResponse quoteTickets(TicketQuoteRequest req, Locale locale) {
+        requireKind(req.lines(), OrderKind.TICKETS);
+        CurrencyCode currency = policy.currencyFor(req.country());
+        CurrencyConverter fx = policy.converter();
+        List<QuoteLine> lines = new ArrayList<>();
+        Money subtotal = Money.zero(currency);
+        boolean orderable = true;
+        for (int i = 0; i < req.lines().size(); i++) {
+            LinePricer.Priced p = pricer.quote(req.lines().get(i), currency, fx, locale);
+            orderable &= p.issue() == null;
+            subtotal = subtotal.plus(p.total());
+            lines.add(new QuoteLine(i, p.kind().name(), p.name(), p.detail(), p.imageUrl(), MoneyDto.from(p.unitPrice()),
+                    p.quantity(), MoneyDto.from(p.total()), p.issue() == null, p.issue(), p.maxQuantity()));
+        }
+        PromoDto promo = null;
+        Money discount = Money.zero(currency);
+        if (req.promoCode() != null && !req.promoCode().isBlank()) {
+            PromotionService.Evaluation e = promotions.evaluate(req.promoCode(), subtotal, fx);
+            promo = new PromoDto(e.code(), e.valid(), e.rejection(), MoneyDto.from(e.discount()));
+            discount = e.discount();
+        }
+        return new QuoteResponse(currency.name(), lines, MoneyDto.from(subtotal), List.of(), null,
+                MoneyDto.from(Money.zero(currency)), promo, MoneyDto.from(discount),
+                MoneyDto.from(subtotal.minus(discount)), policy.paymentMethods(req.country(), null, false), orderable);
+    }
+
+    public CreatedOrder createTicketOrder(TicketOrderRequest req, Locale requestLocale) {
+        requireKind(req.lines(), OrderKind.TICKETS);
+        Locale locale = req.locale() != null ? Locale.forLanguageTag(req.locale()) : requestLocale;
+        CurrencyCode currency = policy.currencyFor(req.country());
+        CurrencyConverter fx = policy.converter();
+        List<OrderItem> items = req.lines().stream().map(l -> pricer.reserve(l, currency, fx, locale)).toList();
+        Money subtotal = items.stream().map(OrderItem::lineTotal).reduce(Money::plus).orElseThrow();
+        PromotionService.Evaluation promo = req.promoCode() == null || req.promoCode().isBlank() ? null
+                : promotions.require(req.promoCode(), subtotal, fx);
+        Instant now = clock.instant();
+        String token = TokenGenerator.newToken();
+        Map<String, String> buyer = new LinkedHashMap<>();
+        buyer.put("fullName", req.fullName().trim());
+        buyer.put("country", req.country());
+        Order order = Order.create(new Order.Draft(OrderKind.TICKETS, CurrentUser.idOrNull(),
+                req.email().trim().toLowerCase(Locale.ROOT), req.phone().replace(" ", ""),
+                locale.getLanguage().equals("en") ? "en" : "fr", buyer, req.country(), null,
+                promo == null ? null : promo.promoCodeId(), Money.zero(currency), promo == null ? null : promo.discount(),
+                now.plus(policy.reservationDuration())), items, TokenGenerator.sha256Hex(token), now);
+        while (orders.existsByNumber(order.getNumber())) {
+            order.renumber(now);
+        }
+        orders.saveAndFlush(order);
+        log.info("Ticket order {} created: {} {}", order.getNumber(), order.getTotalMinor(), order.getCurrency());
+        return new CreatedOrder(order.getNumber(), token, order.getStatus().name(), MoneyDto.from(order.total()),
+                order.getReservationExpiresAt(), paymentMethods(order));
+    }
+
+    /** Articles et billets sont commandés séparément (parcours, paiement et suivi différents). */
+    private static void requireKind(List<LineRequest> lines, OrderKind kind) {
+        boolean tickets = lines.stream().map(LinePricer::kindOf).allMatch(k -> k == OrderItem.Kind.TICKET);
+        boolean anyTicket = lines.stream().map(LinePricer::kindOf).anyMatch(k -> k == OrderItem.Kind.TICKET);
+        if (kind == OrderKind.TICKETS ? !tickets : anyTicket) {
+            throw ApiException.unprocessable("order.tickets-separate", kind == OrderKind.TICKETS
+                    ? "Only tickets can be ordered here." : "Tickets are ordered separately from items.");
+        }
     }
 
     private static Map<String, String> address(CreateOrderRequest req) {
@@ -176,8 +249,8 @@ public class OrderService {
     public OrderDetailDto detail(String number, String token, Locale locale) {
         Order o = requireAccess(number, token);
         String whatsapp = o.getStatus().isPlaced() ? settings.find(SettingsService.WHATSAPP_INVITE_URL).orElse(null) : null;
-        return new OrderDetailDto(o.getNumber(), o.getStatus().name(), o.getCreatedAt(), o.getEmail(), o.getPhone(),
-                o.getShippingAddress(), shipping.methodName(o.getShippingMethodId(), locale).orElse(null),
+        return new OrderDetailDto(o.getNumber(), o.getKind().name(), o.getStatus().name(), o.getCreatedAt(), o.getEmail(),
+                o.getPhone(), o.getShippingAddress(), methodName(o, locale),
                 items(o), MoneyDto.from(o.subtotal()), MoneyDto.from(o.shippingFee()), MoneyDto.from(o.discount()),
                 MoneyDto.from(o.total()), o.getPaidAt(), o.getReservationExpiresAt(), paymentMethods(o), whatsapp);
     }
@@ -185,9 +258,29 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<OrderSummaryDto> mine(Long userId) {
         return orders.findAllByUserIdOrderByCreatedAtDesc(userId).stream().map(o -> new OrderSummaryDto(o.getNumber(),
-                o.getStatus().name(), o.getCreatedAt(), MoneyDto.from(o.total()),
+                o.getKind().name(), o.getStatus().name(), o.getCreatedAt(), MoneyDto.from(o.total()),
                 o.getItems().stream().mapToInt(OrderItem::getQuantity).sum(),
                 o.getItems().isEmpty() ? null : o.getItems().getFirst().getImageUrl())).toList();
+    }
+
+    String methodName(Order o, Locale locale) {
+        return o.getShippingMethodId() == null ? null : shipping.methodName(o.getShippingMethodId(), locale).orElse(null);
+    }
+
+    /** Vue d'une commande pour les e-mails (module notification). */
+    @Transactional(readOnly = true)
+    public java.util.Optional<MailView> mailView(Long orderId) {
+        return orders.findById(orderId).map(o -> {
+            Locale locale = Locale.forLanguageTag(o.getLocale());
+            return new MailView(o.getId(), o.getNumber(), o.getKind(), o.getStatus().name(), o.getEmail(), o.getPhone(),
+                    o.getLocale(), o.getShippingAddress(), methodName(o, locale), items(o), MoneyDto.from(o.subtotal()),
+                    MoneyDto.from(o.shippingFee()), MoneyDto.from(o.discount()), MoneyDto.from(o.total()), o.getCreatedAt());
+        });
+    }
+
+    public record MailView(Long id, String number, OrderKind kind, String status, String email, String phone,
+                           String locale, Map<String, String> address, String shippingMethod, List<OrderItemDto> items,
+                           MoneyDto subtotal, MoneyDto shippingFee, MoneyDto discount, MoneyDto total, Instant createdAt) {
     }
 
     static List<OrderItemDto> items(Order o) {
@@ -223,6 +316,9 @@ public class OrderService {
     }
 
     private List<String> paymentMethods(Order o) {
+        if (o.isTicketOrder()) {
+            return policy.paymentMethods(o.getShippingCountry(), null, false); // jamais de paiement à la livraison
+        }
         boolean cod = shipping.options(o.getShippingCountry(), o.shippingCity(), o.subtotal(), policy.converter(), Locale.FRENCH)
                 .stream().anyMatch(m -> m.id().equals(o.getShippingMethodId()) && m.cashOnDelivery());
         return policy.paymentMethods(o.getShippingCountry(), o.shippingCity(), cod);
@@ -243,7 +339,10 @@ public class OrderService {
         if (o.getPromoCodeId() != null) {
             promotions.recordUse(o.getPromoCodeId());
         }
-        events.publishEvent(new OrderPaidEvent(o.getId(), o.getNumber(), paymentMethod));
+        List<TicketLine> tickets = o.getItems().stream().filter(i -> i.getTicketTierId() != null)
+                .map(i -> new TicketLine(i.getId(), i.getTicketTierId(), i.getProductVariantId(), i.getQuantity())).toList();
+        events.publishEvent(new OrderPaidEvent(o.getId(), o.getNumber(), paymentMethod, o.getKind(), o.getUserId(),
+                o.getShippingAddress().get("fullName"), o.getEmail(), tickets));
         log.info("Order {} paid ({})", o.getNumber(), paymentMethod);
         return true;
     }
