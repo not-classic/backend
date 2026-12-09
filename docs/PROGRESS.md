@@ -7,6 +7,25 @@ Dernière mise à jour : 9 décembre 2026.
 **Sprint 3 — Panier, checkout, paiement : fait avec le prestataire simulé.** Reste au Sprint 3 : passerelles réelles
 Mobile Money (CinetPay) et Stripe, à brancher dès réception des clés sandbox. Prochain : Sprint 4.
 
+## Paiements validés à la main — fait (9 décembre 2026)
+
+Décision client : **aucune API de paiement pour l'instant** (intégration reportée à une mise à jour). Supprimés :
+FedaPay (service, passerelle, webhooks, `/api/payments/*`, widget Checkout.js), prestataire simulé et son simulateur,
+interface `PaymentGateway`, configuration `fedapay.*` / `notclassic.payment.*` (remplacée par `notclassic.site-url`).
+Les sections FedaPay ci-dessous sont conservées pour l'historique.
+
+- **Articles** : paiement à la livraison uniquement, dans tout le Burkina (migration `V11` : villes non restreintes,
+  transport en gare payable au retrait). Orange Money / Moov Money affichés « Bientôt disponible ». International :
+  pas de moyen de paiement pour l'instant (message au checkout). Au back-office, **« Paiement reçu »**
+  (`POST /admin/orders/{id}/payment-received`, ADMIN / OPERATOR) puis **« Livrée »** ; transitions ajoutées
+  CONFIRMEE → PAYEE / LIVREE et PAYEE → LIVREE.
+- **Billets** : la commande est une **réservation** (`MOBILE_MONEY_TRANSFER`) : places retenues, billets `RESERVED`
+  (QR de réservation, entrée refusée), e-mail `TICKETS_RESERVED` avec le numéro de transfert (`payment.transfer.number`,
+  +226 64 28 72 23 par défaut) et un lien WhatsApp pour la preuve. L'admin valide « Paiement reçu » : billets `VALID`
+  (même QR), e-mail des billets. Réservation non payée annulée après `tickets.reservation.hours` (48 h) : places libérées.
+- Tests : `CheckoutIT` et `TicketsIT` réécrits (paiement à la livraison, validation, réservation, expiration).
+- Accueil : cartes « Dernières collections » réalignées (décalage de la carte centrale retiré).
+
 ## FedaPay (Mobile Money Burkina Faso) — fait (9 décembre 2026)
 
 - ``FedaPayService`` (RestClient, ``Authorization: Bearer``) : ``POST /transactions`` (montant entier XOF, ``currency.iso``,
