@@ -4,7 +4,46 @@ Dernière mise à jour : 9 décembre 2026.
 
 ## Sprint en cours
 
-**Sprint 2 — Custom Studio : terminé.** Prochain : Sprint 3 — Panier, checkout, paiement.
+**Itération « expérience » (entre Sprint 2 et 3) : terminée.** Prochain : Sprint 3 — Panier, checkout, paiement.
+
+## Itération expérience — fait (9 décembre 2026)
+
+- **Correctif back-office** : « Chargement… » infini après rechargement (l'effet de garde annulait la fin de la
+  restauration de session). Reproduit et vérifié dans un navigateur.
+- **Tableau de bord admin** (`analytics`, `GET /admin/stats/dashboard?days=`, `GET /admin/stats/sales?from=&to=`) :
+  CA, commandes, panier moyen, créations, nouveaux clients, adhésions MINDSET (vs période précédente), valeur du
+  stock, commandes en attente ; CA et créations par jour ; classements (designs, zones, vêtements, produits, statuts) ;
+  alertes de stock ; récapitulatif catalogue et médias ; dernières créations. Front : graphiques SVG maison selon la
+  méthode dataviz (palette validée par script : série `#338ced` sur `#1c1c1c`, statuts avec icône + libellé,
+  survol, vue tableau, animations désactivées si mouvement réduit). Page d'accueil du back-office.
+- **Connexion client sans mot de passe** : `POST /auth/oauth/{google|apple}` (jeton d'identité vérifié par les clés
+  publiques JWKS : signature, émetteur, audience, expiration, nonce), `GET /auth/providers`, `GET /me` ; compte créé
+  au premier passage (sans mot de passe), rattachement au compte client de même e-mail vérifié, **jamais** à un
+  compte ADMIN/OPERATOR. Front : page `/compte` (Google, Apple, e-mail), profil et créations sauvegardées, **bouton
+  compte dans le header** (initiale du client connecté).
+- **Studio 3D** (React Three Fiber, chargé à la demande) : bascule 2D/3D, rotation 360° automatique puis libre,
+  zoom, éclairage studio local, tissu physique, ombre portée ; designs projetés (decals) depuis la composition 2D ;
+  mannequin procédural H/F calé sur la géométrie des mockups ; **import de modèles GLB** par vêtement en back-office
+  (`garment_model`, `/admin/garment-models/{id}`, médias GLB jusqu'à 25 Mo, matériau teinté, boîtes de projection).
+- **Motion design** : loader immersif au logo (CSS pur dans `index.html`, chargement complet uniquement), défilement
+  fluide (Lenis), transitions de page en rideau, titres révélés mot à mot, manifeste qui s'allume au scroll, bandeau
+  typographique sensible à la vitesse de défilement, parallaxes et révélations en rideau, exclusivités en défilement
+  horizontal épinglé (desktop), teaser Studio, signature géante au pied de page, barre de progression, curseur de
+  marque (souris uniquement). Tout est neutralisé avec `prefers-reduced-motion`.
+- Migration `V5__social_login_and_3d.sql` (identités externes, mot de passe facultatif, modèles 3D, médias GLB).
+- Tests : 71 unitaires + 41 d'intégration (vérification cryptographique des jetons avec une clé RSA locale,
+  parcours de connexion sociale, tableau de bord sur la démo). Vérification visuelle complète dans Edge.
+
+### Écarts et points d'attention
+| Sujet | Décision | Raison |
+| --- | --- | --- |
+| Stack | Ajout de Three.js 0.171, @react-three/fiber 8, @react-three/drei 9, Lenis | Demande client (3D, motion) ; versions compatibles React 18 |
+| 3D « hyper réaliste » | Moteur + import GLB ; mannequin procédural en attendant | Le réalisme dépend d'un modèle 3D professionnel à fournir |
+| Module `analytics` | Requêtes SQL en lecture seule sur les tables des autres modules | Côté lecture (reporting) : aucune écriture, aucun repository étranger |
+| Comptes sociaux | `password_hash` nullable ; jamais de rattachement automatique d'un compte du personnel | Sécurité du back-office |
+| Google / Apple | Code complet ; à activer avec `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`, `APPLE_REDIRECT_URI` | Identifiants propres au client (Apple : compte développeur payant) |
+| Poids | Bundle principal ≈ 167 Ko gzip ; 3D ≈ 261 Ko gzip téléchargés seulement au clic « 3D » | À surveiller pour le LCP (Sprint 5) |
+| Dépendance | Avertissement npm `three-mesh-bvh` (sous-dépendance de drei, non utilisée) | Sans impact ; à revoir lors d'une montée de version |
 
 ## Sprint 2 — fait
 
