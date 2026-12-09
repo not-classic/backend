@@ -30,6 +30,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findAllByUserIdOrderByCreatedAtDesc(Long userId);
 
     @Query("""
+            select o.id from Order o
+            where o.kind = com.notclassic.ordering.domain.OrderKind.TICKETS
+              and o.status = com.notclassic.ordering.domain.OrderStatus.CONFIRMEE
+              and o.paidAt is null and o.createdAt <= :createdBefore
+            """)
+    List<Long> findUnpaidTicketReservations(Instant createdBefore);
+
+    @Query("""
             select o from Order o
             where (:status is null or o.status = :status)
               and (:q is null or lower(o.number) like lower(concat('%', cast(:q as string), '%'))

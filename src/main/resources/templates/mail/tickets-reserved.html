@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${en} ? 'en' : 'fr'">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><title th:text="${number}">NOT CLASSIC</title></head>
+<body style="margin:0;padding:0;background:#f3f3f0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f3f0;">
+  <tr><td align="center" style="padding:24px 12px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;">
+      <tr><td><div th:replace="~{mail/fragments :: header}"></div></td></tr>
+      <tr>
+        <td style="padding:36px 32px 8px 32px;font-family:Arial,sans-serif;color:#111111;">
+          <p style="margin:0 0 6px 0;font-size:12px;letter-spacing:2px;color:#777777;" th:text="(${en} ? 'RESERVATION ' : 'RÉSERVATION ') + ${number}">RÉSERVATION</p>
+          <h1 style="margin:0;font-family:Arial Black,Impact,Arial,sans-serif;font-size:30px;line-height:1.05;text-transform:uppercase;"
+              th:text="${en} ? 'Your seats are reserved.' : 'Tes places sont réservées.'">Tes places sont réservées.</h1>
+          <p style="margin:16px 0 0 0;font-size:14px;line-height:1.6;color:#444444;"
+             th:text="${en} ? 'One last step to turn this reservation into tickets valid at the entrance:' : 'Dernière étape pour transformer cette réservation en billets valables à l’entrée :'"></p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 32px 0 32px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px solid #E30613;">
+            <tr>
+              <td style="padding:18px 20px;font-family:Arial,sans-serif;font-size:14px;line-height:1.7;color:#111111;">
+                <strong>1.</strong> <span th:text="${en} ? 'Send ' : 'Envoie '"></span><strong th:text="${total}">44 000 F CFA</strong>
+                <span th:text="${en} ? ' by Orange Money or Moov Money to:' : ' par Orange Money ou Moov Money au :'"></span><br>
+                <span style="display:inline-block;margin:6px 0 10px 0;font-family:Arial Black,Impact,Arial,sans-serif;font-size:24px;letter-spacing:1px;" th:text="${transferNumber}">+226 64 28 72 23</span><br>
+                <strong>2.</strong> <span th:text="${en} ? 'Send the payment proof (screenshot or SMS) on WhatsApp to the same number, with your order number ' : 'Envoie la preuve du paiement (capture ou SMS) par WhatsApp au même numéro, avec ton numéro de commande '"></span><strong th:text="${number}"></strong>.<br>
+                <strong>3.</strong> <span th:text="${en} ? 'Once we validate it, you receive your valid tickets by e-mail.' : 'Dès validation, tu reçois tes billets valables par e-mail.'"></span>
+                <p style="margin:16px 0 0 0;">
+                  <a th:href="${whatsappProofUrl}" style="display:inline-block;background:#25D366;color:#ffffff;text-decoration:none;font-weight:bold;letter-spacing:1px;font-size:12px;padding:12px 18px;"
+                     th:text="${en} ? 'SEND THE PROOF ON WHATSAPP' : 'ENVOYER LA PREUVE SUR WHATSAPP'">WHATSAPP</a>
+                </p>
+                <p style="margin:12px 0 0 0;font-size:12px;color:#777777;"
+                   th:text="${en} ? 'Unpaid reservations are cancelled after ' + ${reservationHours} + ' hours.' : 'Sans paiement, la réservation est annulée au bout de ' + ${reservationHours} + ' heures.'"></p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr th:each="t : ${ticketList}">
+        <td style="padding:20px 32px 0 32px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #999999;">
+            <tr>
+              <td style="background:#777777;padding:12px 18px;font-family:Arial Black,Impact,Arial,sans-serif;color:#ffffff;font-size:16px;text-transform:uppercase;">
+                <span th:text="${t.event}">NOT CLASSIC Night</span>
+                <span style="float:right;font-family:Arial,sans-serif;font-size:11px;letter-spacing:2px;" th:text="${en} ? 'RESERVATION — UNPAID' : 'RÉSERVATION — NON PAYÉE'"></span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td width="150" style="vertical-align:top;">
+                      <img th:src="'cid:' + ${t.cid}" width="140" height="140" alt="QR" style="display:block;width:140px;height:140px;opacity:0.85;">
+                    </td>
+                    <td style="vertical-align:top;padding-left:12px;font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#444444;">
+                      <span style="font-size:11px;letter-spacing:2px;color:#777777;" th:text="${en} ? 'RESERVATION ID' : 'IDENTIFIANT'">IDENTIFIANT</span><br>
+                      <strong style="font-family:Courier New,monospace;font-size:17px;color:#111111;" th:text="${t.code}">NCT-XXXX-XXXX</strong><br>
+                      <strong style="color:#111111;" th:text="${t.tier}">Accès</strong> · <span th:text="${t.date}"></span><br>
+                      <span th:text="(${en} ? 'Holder: ' : 'Titulaire : ') + ${t.holder}"></span>
+                      <span th:if="${t.included}"><br><span th:text="(${en} ? 'Included: ' : 'Inclus : ') + ${t.included}"></span></span><br>
+                      <em style="color:#E30613;" th:text="${en} ? 'Not valid at the entrance until payment is validated.' : 'Pas valable à l’entrée tant que le paiement n’est pas validé.'"></em>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr><td style="padding:28px 32px 8px 32px;"><div th:replace="~{mail/fragments :: items}"></div></td></tr>
+      <tr>
+        <td style="padding:16px 32px 32px 32px;font-family:Arial,sans-serif;font-size:13px;">
+          <a th:href="${orderUrl}" style="color:#111111;font-weight:bold;" th:text="${en} ? 'See my reservation online' : 'Voir ma réservation en ligne'">Voir</a>
+        </td>
+      </tr>
+      <tr><td><div th:replace="~{mail/fragments :: footer}"></div></td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

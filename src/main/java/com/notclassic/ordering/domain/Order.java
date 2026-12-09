@@ -205,6 +205,13 @@ public class Order extends BaseEntity {
         status = target;
     }
 
+    /** Encaissement constaté après une étape de livraison (ex. payé au coursier) : la date est notée, l'état reste. */
+    public void recordPayment(Instant at) {
+        if (paidAt == null) {
+            paidAt = at;
+        }
+    }
+
     public boolean isReservationExpired(Instant now) {
         return status == OrderStatus.EN_ATTENTE_PAIEMENT && reservationExpiresAt != null && !reservationExpiresAt.isAfter(now);
     }

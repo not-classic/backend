@@ -101,6 +101,10 @@ public class SettingsService {
             require(value.equals("true") || value.equals("false"), key, "must be true or false");
         } else if (key.endsWith(".email")) {
             require(value.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"), key, "must be an e-mail address");
+        } else if (key.equals("payment.transfer.number")) {
+            require(value.matches("^\\+?[0-9 ]{8,20}$"), key, "must be a phone number such as +226 64 28 72 23");
+        } else if (key.endsWith(".hours")) {
+            require(value.matches("^\\d{1,3}$") && Integer.parseInt(value) >= 1, key, "must be an integer >= 1");
         } else if (key.equals("payment.mobile-money.methods")) {
             require(value.matches("^(ORANGE_MONEY|MOOV_MONEY|WAVE)(,(ORANGE_MONEY|MOOV_MONEY|WAVE))*$"), key,
                     "must list ORANGE_MONEY, MOOV_MONEY and/or WAVE separated by commas");

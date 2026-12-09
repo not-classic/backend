@@ -107,7 +107,8 @@ public final class OrderDtos {
                                  Map<String, String> shippingAddress, String shippingMethod, List<OrderItemDto> items,
                                  MoneyDto subtotal, MoneyDto shippingFee, MoneyDto discount, MoneyDto total,
                                  Instant paidAt, Instant reservationExpiresAt, List<String> paymentMethods,
-                                 String whatsappUrl) {
+                                 String whatsappUrl,
+                                 com.notclassic.ordering.application.OrderService.TransferInstructions transfer) {
     }
 
     public record OrderSummaryDto(String number, String kind, String status, Instant createdAt, MoneyDto total, int itemCount,

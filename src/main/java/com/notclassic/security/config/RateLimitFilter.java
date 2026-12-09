@@ -25,7 +25,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final String AUTH_PREFIX = "/api/v1/auth/";
     private static final String WEBHOOKS_PREFIX = "/api/v1/webhooks/";
-    private static final String FEDAPAY_WEBHOOK = "/api/payments/webhook";
     private static final String CUSTOMIZATIONS = "/api/v1/customizations";
     private static final int MAX_TRACKED_KEYS = 50_000;
 
@@ -42,7 +41,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         String uri = request.getRequestURI();
         boolean studioWrite = "POST".equals(request.getMethod()) && uri.equals(CUSTOMIZATIONS);
-        return !(uri.startsWith(AUTH_PREFIX) || uri.startsWith(WEBHOOKS_PREFIX) || uri.equals(FEDAPAY_WEBHOOK) || studioWrite);
+        return !(uri.startsWith(AUTH_PREFIX) || uri.startsWith(WEBHOOKS_PREFIX) || studioWrite);
     }
 
     @Override
@@ -51,7 +50,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain chain) throws ServletException, IOException {
         String uri = request.getRequestURI();
         String group = uri.startsWith(AUTH_PREFIX) ? "auth"
-                : uri.startsWith(WEBHOOKS_PREFIX) || uri.equals(FEDAPAY_WEBHOOK) ? "webhooks" : "studio";
+                : uri.startsWith(WEBHOOKS_PREFIX) ? "webhooks" : "studio";
         AppProperties.Bucket limit = switch (group) {
             case "auth" -> config.auth();
             case "webhooks" -> config.webhooks();

@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -45,27 +44,32 @@ public class CheckoutPolicy {
                 .map(Integer::parseInt).filter(m -> m >= 5).orElse(15));
     }
 
-    /** Mobile Money dans les pays configurés, carte partout, paiement à la livraison si toutes ses conditions sont réunies. */
+    /** Transfert Mobile Money manuel vers le numéro de la marque (billets). */
+    public static final String MOBILE_MONEY_TRANSFER = "MOBILE_MONEY_TRANSFER";
+
+    /**
+     * Articles : paiement à la livraison uniquement (aucune API de paiement pour l'instant), si le mode de livraison
+     * et la ville le permettent. Les paiements en ligne (Mobile Money, carte) seront réintégrés plus tard.
+     */
     public List<String> paymentMethods(String countryCode, String city, boolean methodAllowsCashOnDelivery) {
-        List<String> methods = new ArrayList<>();
-        if (settings.getList("payment.mobile-money.countries").contains(countryCode)) {
-            methods.addAll(mobileMoneyMethods());
-        }
-        methods.add(CARD);
-        if (cashOnDeliveryAllowed(city, methodAllowsCashOnDelivery)) {
-            methods.add(CASH_ON_DELIVERY);
-        }
-        return methods;
+        return cashOnDeliveryAllowed(city, methodAllowsCashOnDelivery) ? List.of(CASH_ON_DELIVERY) : List.of();
     }
 
-    /** Opérateurs proposés (réglage payment.mobile-money.methods), dans l'ordre affiché ; Orange et Moov par défaut. */
-    List<String> mobileMoneyMethods() {
-        List<String> configured = settings.find("payment.mobile-money.methods").isPresent()
-                ? settings.getList("payment.mobile-money.methods") : List.of(ORANGE_MONEY, MOOV_MONEY);
-        return configured.stream().filter(MOBILE_MONEY::contains).distinct().toList();
+    /** Billets : transfert Mobile Money puis validation par l'admin (preuve envoyée par WhatsApp). */
+    public List<String> ticketPaymentMethods() {
+        return List.of(MOBILE_MONEY_TRANSFER);
     }
 
-    private static final List<String> MOBILE_MONEY = List.of(ORANGE_MONEY, MOOV_MONEY, WAVE);
+    /** Numéro Mobile Money qui reçoit les paiements des billets (et la preuve par WhatsApp). */
+    public String transferNumber() {
+        return settings.find("payment.transfer.number").filter(v -> !v.isBlank()).orElse("+226 64 28 72 23");
+    }
+
+    /** Délai pour payer une réservation de billets avant son annulation automatique. */
+    public Duration ticketReservationDuration() {
+        return Duration.ofHours(settings.find("tickets.reservation.hours").filter(v -> v.matches("^\\d{1,3}$"))
+                .map(Integer::parseInt).filter(h -> h >= 1).orElse(48));
+    }
 
     boolean cashOnDeliveryAllowed(String city, boolean methodAllowsCashOnDelivery) {
         if (!methodAllowsCashOnDelivery || !settings.getBoolean("checkout.cod.enabled", false)) {

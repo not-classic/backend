@@ -15,6 +15,13 @@ public class OrderExpiryJob {
 
     @Scheduled(fixedDelayString = "${notclassic.orders.expiry-check-interval:PT1M}", initialDelayString = "PT30S")
     public void releaseExpiredReservations() {
+        for (Long id : orders.unpaidTicketReservations()) {
+            try {
+                orders.expireTicketReservation(id);
+            } catch (RuntimeException e) {
+                log.warn("Could not expire ticket reservation {}: {}", id, e.getMessage());
+            }
+        }
         for (Long id : orders.expiredReservations()) {
             try {
                 orders.expire(id); // une transaction par commande : un échec n'empêche pas les autres

@@ -10,7 +10,6 @@ import com.notclassic.shared.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
@@ -27,11 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @Tag(name = "Payments")
 @RestController
@@ -45,7 +40,7 @@ public class PaymentController {
     public record StartRequest(@NotBlank String method) {
     }
 
-    @Operation(summary = "Start a payment: returns the provider's hosted payment page (or confirms cash on delivery)")
+    @Operation(summary = "Choose the payment: cash on delivery (items) or Mobile Money transfer (tickets), validated later by an admin")
     @PostMapping("/orders/{number}/payments")
     @ResponseStatus(HttpStatus.CREATED)
     public Started start(@PathVariable String number, @Valid @RequestBody StartRequest request,
@@ -53,20 +48,11 @@ public class PaymentController {
         return payments.start(number, token, request.method());
     }
 
-    @Operation(summary = "Order and payment status (polled every 3 s by the confirmation page)")
+    @Operation(summary = "Order and payment status")
     @GetMapping("/orders/{number}/status")
     public PaymentState status(@PathVariable String number,
                                @RequestHeader(value = OrderController.TOKEN_HEADER, required = false) String token) {
         return payments.state(number, token);
-    }
-
-    @Operation(summary = "Payment provider notification (signed, idempotent)")
-    @PostMapping("/webhooks/payments/{provider}")
-    public Map<String, Boolean> webhook(@PathVariable String provider, @RequestBody String body, HttpServletRequest request) {
-        Map<String, String> headers = Collections.list(request.getHeaderNames()).stream()
-                .collect(Collectors.toMap(h -> h.toLowerCase(Locale.ROOT), request::getHeader, (a, b) -> a));
-        payments.handleWebhook(provider, body, headers);
-        return Map.of("received", true);
     }
 
     // ---------- Back-office ----------
@@ -84,5 +70,12 @@ public class PaymentController {
     @GetMapping("/admin/orders/{orderId}/payments")
     public List<PaymentAdminService.PaymentDto> forOrder(@PathVariable Long orderId) {
         return admin.forOrder(orderId);
+    }
+
+    @Operation(summary = "Payment received (cash collected at delivery, Mobile Money transfer received): order becomes paid; tickets become valid")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    @PostMapping("/admin/orders/{orderId}/payment-received")
+    public PaymentAdminService.PaymentDto paymentReceived(@PathVariable Long orderId) {
+        return PaymentAdminService.toDto(payments.markReceived(orderId));
     }
 }

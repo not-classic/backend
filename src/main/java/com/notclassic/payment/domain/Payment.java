@@ -29,7 +29,8 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Payment extends BaseEntity {
 
-    public enum Method { ORANGE_MONEY, MOOV_MONEY, WAVE, CARD, CASH_ON_DELIVERY }
+    /** MOBILE_MONEY_TRANSFER : transfert vers le numéro de la marque, preuve envoyée par WhatsApp, validé à la main. */
+    public enum Method { ORANGE_MONEY, MOOV_MONEY, WAVE, CARD, CASH_ON_DELIVERY, MOBILE_MONEY_TRANSFER }
 
     public enum Status { INITIE, EN_ATTENTE, CONFIRME, ECHOUE, ANNULE, EXPIRE, REMBOURSE }
 

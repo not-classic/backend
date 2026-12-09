@@ -5,6 +5,8 @@ import com.notclassic.events.domain.Ticket;
 import com.notclassic.events.domain.TicketTier;
 import com.notclassic.events.infrastructure.TicketRepository;
 import com.notclassic.events.infrastructure.TicketTierRepository;
+import com.notclassic.ordering.domain.OrderEvents.OrderCancelledEvent;
+import com.notclassic.ordering.domain.OrderEvents.OrderConfirmedEvent;
 import com.notclassic.ordering.domain.OrderEvents.OrderPaidEvent;
 import com.notclassic.ordering.domain.OrderEvents.OrderRefundedEvent;
 import com.notclassic.ordering.domain.OrderEvents.TicketLine;
@@ -48,16 +50,41 @@ public class TicketService {
                              Long orderId, Instant checkedInAt) {
     }
 
-    /** Résultat d'un contrôle : VALID (entrée possible), ALREADY_USED, CANCELLED, FORGED (QR falsifié), UNKNOWN. */
+    /**
+     * Résultat d'un contrôle : VALID (entrée possible), RESERVED (réservation non payée : entrée refusée),
+     * ALREADY_USED, CANCELLED, FORGED (QR falsifié), UNKNOWN.
+     */
     public record Verification(String result, boolean signedQr, TicketView ticket, boolean eventPast) {
     }
 
     // ---------- Émission ----------
 
-    /** Paiement confirmé d'une commande de billets : un billet par place, titulaire = acheteur. Idempotent. */
+    /** Réservation (transfert Mobile Money choisi) : un billet RÉSERVÉ par place, QR de réservation. Idempotent. */
+    @EventListener
+    public void onOrderConfirmed(OrderConfirmedEvent event) {
+        issue(event.orderId(), event.number(), event.userId(), event.holderName(), event.email(), event.tickets(),
+                Ticket.Status.RESERVED);
+    }
+
+    /** Paiement validé par l'admin : les réservations deviennent des billets valables (même QR). */
     @EventListener
     public void onOrderPaid(OrderPaidEvent event) {
-        for (TicketLine line : event.tickets()) {
+        if (event.tickets().isEmpty()) {
+            return;
+        }
+        issue(event.orderId(), event.number(), event.userId(), event.holderName(), event.email(), event.tickets(),
+                Ticket.Status.VALID);
+        tickets.findAllByOrderIdOrderByIdAsc(event.orderId()).forEach(Ticket::validate);
+    }
+
+    @EventListener
+    public void onOrderCancelled(OrderCancelledEvent event) {
+        tickets.findAllByOrderIdOrderByIdAsc(event.orderId()).forEach(Ticket::cancel);
+    }
+
+    private void issue(Long orderId, String number, Long userId, String holderName, String email, List<TicketLine> lines,
+                       Ticket.Status status) {
+        for (TicketLine line : lines) {
             if (tickets.existsByOrderItemId(line.orderItemId())) {
                 continue;
             }
@@ -66,15 +93,14 @@ public class TicketService {
                     : stock.describe(line.includedVariantId(), Locale.FRENCH)
                     .map(v -> v.productName() + " · " + v.sizeLabel()).orElse(null);
             for (int i = 0; i < line.quantity(); i++) {
-                Ticket t = new Ticket(event.orderId(), line.orderItemId(), tier, event.userId(),
-                        event.holderName() == null ? event.email() : event.holderName(), event.email(),
-                        line.includedVariantId(), included);
+                Ticket t = new Ticket(orderId, line.orderItemId(), tier, userId,
+                        holderName == null ? email : holderName, email, line.includedVariantId(), included, status);
                 while (tickets.existsByCode(t.getCode())) {
                     t.recode();
                 }
                 tickets.save(t);
             }
-            log.info("Order {}: {} ticket(s) issued for tier {}", event.number(), line.quantity(), line.tierId());
+            log.info("Order {}: {} ticket(s) {} for tier {}", number, line.quantity(), status, line.tierId());
         }
     }
 
@@ -132,8 +158,11 @@ public class TicketService {
         Ticket t = tickets.findByCodeForUpdate(parsed.code())
                 .orElseThrow(() -> ApiException.notFound("tickets.unknown", "Unknown ticket."));
         if (t.getStatus() != Ticket.Status.VALID) {
-            throw ApiException.conflict(t.getStatus() == Ticket.Status.USED ? "tickets.already-used" : "tickets.cancelled",
-                    t.getStatus() == Ticket.Status.USED ? "Ticket already used at " + t.getCheckedInAt() + "." : "Ticket cancelled.");
+            throw switch (t.getStatus()) {
+                case USED -> ApiException.conflict("tickets.already-used", "Ticket already used at " + t.getCheckedInAt() + ".");
+                case RESERVED -> ApiException.conflict("tickets.not-paid", "Reservation not paid yet: entry refused.");
+                default -> ApiException.conflict("tickets.cancelled", "Ticket cancelled.");
+            };
         }
         t.checkIn(clock.instant(), CurrentUser.idOrNull());
         log.info("Ticket {} checked in", t.getCode());
@@ -142,6 +171,7 @@ public class TicketService {
 
     private static String result(Ticket t) {
         return switch (t.getStatus()) {
+            case RESERVED -> "RESERVED";
             case VALID -> "VALID";
             case USED -> "ALREADY_USED";
             case CANCELLED -> "CANCELLED";

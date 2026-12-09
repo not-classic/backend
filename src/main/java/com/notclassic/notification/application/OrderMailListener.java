@@ -27,16 +27,17 @@ public class OrderMailListener {
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onPaid(OrderPaidEvent event) {
+        // L'équipe a déjà été alertée à la commande ; le client reçoit son reçu (articles) ou ses billets valables
         mails.sendForOrder(event.orderId(), event.kind() == OrderKind.TICKETS
                 ? Notification.Type.TICKETS_ISSUED : Notification.Type.PAYMENT_CONFIRMED);
-        mails.sendForOrder(event.orderId(), Notification.Type.ADMIN_NEW_ORDER);
     }
 
-    /** Paiement à la livraison : confirmation au client, alerte à l'équipe. */
+    /** Paiement à la livraison choisi, ou réservation de billets : confirmation au client, alerte à l'équipe. */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onConfirmed(OrderConfirmedEvent event) {
-        mails.sendForOrder(event.orderId(), Notification.Type.ORDER_CREATED);
+        mails.sendForOrder(event.orderId(), event.kind() == OrderKind.TICKETS
+                ? Notification.Type.TICKETS_RESERVED : Notification.Type.ORDER_CREATED);
         mails.sendForOrder(event.orderId(), Notification.Type.ADMIN_NEW_ORDER);
     }
 

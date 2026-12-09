@@ -43,7 +43,7 @@ class MailComposer {
     private final TicketService tickets;
     private final ShipmentService shipments;
 
-    @Value("${notclassic.payment.frontend-url:http://localhost:5173}")
+    @Value("${notclassic.site-url:http://localhost:5173}")
     private String siteUrl;
 
     record Inline(String contentId, byte[] png) {
@@ -89,23 +89,20 @@ class MailComposer {
                 ctx.setVariable("cashOnDelivery", true);
                 template = "mail/order";
             }
+            case TICKETS_RESERVED -> {
+                ctx.setVariable("ticketList", ticketViews(order.id(), locale, images));
+                ctx.setVariable("transferNumber", settings.find("payment.transfer.number").orElse("+226 64 28 72 23"));
+                String digits = settings.find("payment.transfer.number").orElse("+226 64 28 72 23").replaceAll("[^0-9]", "");
+                ctx.setVariable("whatsappProofUrl", "https://wa.me/" + digits + "?text=" + java.net.URLEncoder.encode(
+                        "Preuve de paiement — commande " + order.number(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"));
+                ctx.setVariable("reservationHours", settings.find("tickets.reservation.hours").orElse("48"));
+                subject = en ? "Reservation " + order.number() + " — pay to confirm your tickets"
+                        : "Réservation " + order.number() + " — paie pour valider tes billets";
+                template = "mail/tickets-reserved";
+            }
             case TICKETS_ISSUED -> {
+                List<Map<String, Object>> views = ticketViews(order.id(), locale, images);
                 List<TicketView> list = tickets.forOrderWithoutImages(order.id(), locale);
-                List<Map<String, Object>> views = new ArrayList<>();
-                for (TicketView t : list) {
-                    String cid = "qr-" + t.code();
-                    images.add(new Inline(cid, QrCodes.png(t.qrPayload(), 360)));
-                    Map<String, Object> v = new LinkedHashMap<>();
-                    v.put("code", t.code());
-                    v.put("cid", cid);
-                    v.put("event", t.eventTitle());
-                    v.put("tier", t.tierName());
-                    v.put("date", format(t.startsAt(), locale));
-                    v.put("venue", t.venueName() + ", " + t.city());
-                    v.put("holder", t.holderName());
-                    v.put("included", t.includedItem());
-                    views.add(v);
-                }
                 ctx.setVariable("ticketList", views);
                 String event = list.isEmpty() ? "" : list.getFirst().eventTitle();
                 subject = en ? "Your tickets — " + event : "Tes billets — " + event;
@@ -128,6 +125,25 @@ class MailComposer {
             default -> throw new IllegalArgumentException("No template for " + type);
         }
         return new Mail(subject, templates.process(template, ctx), images);
+    }
+
+    private List<Map<String, Object>> ticketViews(Long orderId, Locale locale, List<Inline> images) {
+        List<Map<String, Object>> views = new ArrayList<>();
+        for (TicketView t : tickets.forOrderWithoutImages(orderId, locale)) {
+            String cid = "qr-" + t.code();
+            images.add(new Inline(cid, QrCodes.png(t.qrPayload(), 360)));
+            Map<String, Object> v = new LinkedHashMap<>();
+            v.put("code", t.code());
+            v.put("cid", cid);
+            v.put("event", t.eventTitle());
+            v.put("tier", t.tierName());
+            v.put("date", format(t.startsAt(), locale));
+            v.put("venue", t.venueName() + ", " + t.city());
+            v.put("holder", t.holderName());
+            v.put("included", t.includedItem());
+            views.add(v);
+        }
+        return views;
     }
 
     private Map<String, Object> item(OrderItemDto i, Locale locale) {

@@ -32,7 +32,7 @@ public class PaymentAdminService {
         return PageResponse.of(payments.findAllByOrderByCreatedAtDesc(pageable), PaymentAdminService::toDto);
     }
 
-    private static PaymentDto toDto(Payment p) {
+    public static PaymentDto toDto(Payment p) {
         return new PaymentDto(p.getId(), p.getOrderId(), p.getMethod().name(), p.getProvider(), p.getProviderReference(),
                 MoneyDto.from(p.amount()), p.getStatus().name(), p.getFailureReason(), p.getCreatedAt(), p.getPaidAt());
     }

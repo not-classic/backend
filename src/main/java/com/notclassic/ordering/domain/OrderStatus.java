@@ -5,16 +5,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * États de commande (uml/08-etats-commande.mmd) et transitions autorisées.
- * Écart documenté : CONFIRMEE → ANNULEE (commande à la livraison refusée ou injoignable).
+ * États de commande (uml/08-etats-commande.mmd) et transitions autorisées. Écarts documentés (paiements validés à la
+ * main) : CONFIRMEE → ANNULEE (refus ou réservation non payée), CONFIRMEE → PAYEE (encaissement validé par l'admin),
+ * CONFIRMEE / PAYEE → LIVREE (remise directe par le coursier, sans étape « expédiée »).
  */
 public enum OrderStatus {
     EN_ATTENTE_PAIEMENT, PAYEE, CONFIRMEE, EN_PRODUCTION, PRETE, EXPEDIEE, LIVREE, ANNULEE, REMBOURSEE;
 
     private static final Map<OrderStatus, Set<OrderStatus>> TRANSITIONS = Map.of(
             EN_ATTENTE_PAIEMENT, EnumSet.of(PAYEE, CONFIRMEE, ANNULEE),
-            PAYEE, EnumSet.of(EN_PRODUCTION, EXPEDIEE, REMBOURSEE),
-            CONFIRMEE, EnumSet.of(EN_PRODUCTION, EXPEDIEE, ANNULEE),
+            PAYEE, EnumSet.of(EN_PRODUCTION, EXPEDIEE, LIVREE, REMBOURSEE),
+            CONFIRMEE, EnumSet.of(PAYEE, EN_PRODUCTION, EXPEDIEE, LIVREE, ANNULEE),
             EN_PRODUCTION, EnumSet.of(PRETE),
             PRETE, EnumSet.of(EXPEDIEE),
             EXPEDIEE, EnumSet.of(LIVREE),

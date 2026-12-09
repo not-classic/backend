@@ -22,7 +22,8 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Notification extends BaseEntity {
 
-    public enum Type { ORDER_CREATED, PAYMENT_CONFIRMED, ORDER_SHIPPED, ADMIN_NEW_ORDER, SUPPLIER_ORDER, CONTACT_MESSAGE, TICKETS_ISSUED }
+    public enum Type { ORDER_CREATED, PAYMENT_CONFIRMED, ORDER_SHIPPED, ADMIN_NEW_ORDER, SUPPLIER_ORDER, CONTACT_MESSAGE, TICKETS_ISSUED,
+        TICKETS_RESERVED }
 
     public enum Status { PENDING, SENT, FAILED }
 

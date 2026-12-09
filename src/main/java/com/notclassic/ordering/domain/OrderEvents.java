@@ -16,15 +16,19 @@ public final class OrderEvents {
     }
 
     /**
-     * Paiement confirmé par le prestataire : commande PAYEE. Pour une commande de billets, porte de quoi émettre
-     * les billets nominatifs (titulaire = acheteur) dans la même transaction.
+     * Paiement reçu (validé par l'admin) : commande PAYEE. Pour une commande de billets, les billets réservés
+     * deviennent valables à l'entrée (ou sont émis s'ils ne l'étaient pas encore).
      */
     public record OrderPaidEvent(Long orderId, String number, String paymentMethod, OrderKind kind, Long userId,
                                  String holderName, String email, List<TicketLine> tickets) {
     }
 
-    /** Paiement à la livraison choisi : commande CONFIRMEE (à produire / expédier, encaissement à la livraison). */
-    public record OrderConfirmedEvent(Long orderId, String number) {
+    /**
+     * Paiement différé choisi (à la livraison, ou transfert Mobile Money pour des billets) : commande CONFIRMEE,
+     * stock / places retenus. Pour des billets : réservation (QR de réservation, pas encore valable à l'entrée).
+     */
+    public record OrderConfirmedEvent(Long orderId, String number, OrderKind kind, Long userId, String holderName,
+                                      String email, List<TicketLine> tickets) {
     }
 
     /** Commande annulée (expiration de la réservation, annulation admin) : les paiements en cours expirent. */

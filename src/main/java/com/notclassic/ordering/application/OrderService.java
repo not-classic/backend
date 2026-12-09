@@ -169,7 +169,7 @@ public class OrderService {
         }
         return new QuoteResponse(currency.name(), lines, MoneyDto.from(subtotal), List.of(), null,
                 MoneyDto.from(Money.zero(currency)), promo, MoneyDto.from(discount),
-                MoneyDto.from(subtotal.minus(discount)), policy.paymentMethods(req.country(), null, false), orderable);
+                MoneyDto.from(subtotal.minus(discount)), policy.ticketPaymentMethods(), orderable);
     }
 
     public CreatedOrder createTicketOrder(TicketOrderRequest req, Locale requestLocale) {
@@ -252,7 +252,8 @@ public class OrderService {
         return new OrderDetailDto(o.getNumber(), o.getKind().name(), o.getStatus().name(), o.getCreatedAt(), o.getEmail(),
                 o.getPhone(), o.getShippingAddress(), methodName(o, locale),
                 items(o), MoneyDto.from(o.subtotal()), MoneyDto.from(o.shippingFee()), MoneyDto.from(o.discount()),
-                MoneyDto.from(o.total()), o.getPaidAt(), o.getReservationExpiresAt(), paymentMethods(o), whatsapp);
+                MoneyDto.from(o.total()), o.getPaidAt(), o.getReservationExpiresAt(), paymentMethods(o), whatsapp,
+                transferInstructions(o));
     }
 
     @Transactional(readOnly = true)
@@ -318,7 +319,7 @@ public class OrderService {
 
     private List<String> paymentMethods(Order o) {
         if (o.isTicketOrder()) {
-            return policy.paymentMethods(o.getShippingCountry(), null, false); // jamais de paiement à la livraison
+            return policy.ticketPaymentMethods(); // transfert Mobile Money, validé à la main
         }
         boolean cod = shipping.options(o.getShippingCountry(), o.shippingCity(), o.subtotal(), policy.converter(), Locale.FRENCH)
                 .stream().anyMatch(m -> m.id().equals(o.getShippingMethodId()) && m.cashOnDelivery());
@@ -326,39 +327,60 @@ public class OrderService {
     }
 
     /**
-     * Paiement confirmé par le prestataire. Retourne false si la commande n'attend plus de paiement
-     * (réservation expirée entre-temps : le paiement devra être remboursé, l'appelant le signale).
+     * Paiement différé choisi (à la livraison pour des articles, transfert Mobile Money pour des billets) :
+     * commande ferme (stock et places vendus), encaissement validé plus tard par l'admin.
+     * Billets : réservation — QR de réservation, valable à l'entrée une fois le paiement validé.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean markPaid(Long orderId, String paymentMethod) {
-        Order o = orders.findForUpdate(orderId).orElseThrow(OrderService::notFound);
-        if (o.getStatus() != OrderStatus.EN_ATTENTE_PAIEMENT) {
-            return false; // déjà payée par une autre tentative, ou annulée : ce paiement-ci est à rembourser
-        }
-        o.transitionTo(OrderStatus.PAYEE, clock.instant());
-        inventory.commit(o);
-        if (o.getPromoCodeId() != null) {
-            promotions.recordUse(o.getPromoCodeId());
-        }
-        List<TicketLine> tickets = o.getItems().stream().filter(i -> i.getTicketTierId() != null)
-                .map(i -> new TicketLine(i.getId(), i.getTicketTierId(), i.getProductVariantId(), i.getQuantity())).toList();
-        events.publishEvent(new OrderPaidEvent(o.getId(), o.getNumber(), paymentMethod, o.getKind(), o.getUserId(),
-                o.getShippingAddress().get("fullName"), o.getEmail(), tickets));
-        log.info("Order {} paid ({})", o.getNumber(), paymentMethod);
-        return true;
-    }
-
-    /** Paiement à la livraison : commande ferme tout de suite (stock vendu), encaissement à la livraison. */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void confirmCashOnDelivery(Long orderId) {
+    public void confirmDeferredPayment(Long orderId) {
         Order o = orders.findForUpdate(orderId).orElseThrow(OrderService::notFound);
         transition(o, OrderStatus.CONFIRMEE);
         inventory.commit(o);
         if (o.getPromoCodeId() != null) {
             promotions.recordUse(o.getPromoCodeId());
         }
-        events.publishEvent(new OrderConfirmedEvent(o.getId(), o.getNumber()));
-        log.info("Order {} confirmed (cash on delivery)", o.getNumber());
+        events.publishEvent(new OrderConfirmedEvent(o.getId(), o.getNumber(), o.getKind(), o.getUserId(),
+                o.getShippingAddress().get("fullName"), o.getEmail(), ticketLines(o)));
+        log.info("Order {} confirmed ({})", o.getNumber(), o.isTicketOrder() ? "ticket reservation" : "cash on delivery");
+    }
+
+    /**
+     * Encaissement validé par l'admin (paiement à la livraison reçu, transfert Mobile Money reçu) :
+     * CONFIRMEE → PAYEE ; après une étape de livraison, la date de paiement est seulement notée.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void markPaymentReceived(Long orderId, String paymentMethod) {
+        Order o = orders.findForUpdate(orderId).orElseThrow(OrderService::notFound);
+        switch (o.getStatus()) {
+            case CONFIRMEE -> o.transitionTo(OrderStatus.PAYEE, clock.instant());
+            case EN_PRODUCTION, PRETE, EXPEDIEE, LIVREE -> o.recordPayment(clock.instant());
+            default -> throw ApiException.conflict("order.not-awaiting-payment",
+                    "This order is not awaiting a payment (" + o.getStatus() + ").");
+        }
+        events.publishEvent(new OrderPaidEvent(o.getId(), o.getNumber(), paymentMethod, o.getKind(), o.getUserId(),
+                o.getShippingAddress().get("fullName"), o.getEmail(), ticketLines(o)));
+        log.info("Order {}: payment received ({})", o.getNumber(), paymentMethod);
+    }
+
+    private static List<TicketLine> ticketLines(Order o) {
+        return o.getItems().stream().filter(i -> i.getTicketTierId() != null)
+                .map(i -> new TicketLine(i.getId(), i.getTicketTierId(), i.getProductVariantId(), i.getQuantity())).toList();
+    }
+
+    /** Instructions de paiement d'une réservation de billets non payée (numéro, WhatsApp, échéance). */
+    public record TransferInstructions(String number, String whatsappUrl, Instant deadline) {
+    }
+
+    TransferInstructions transferInstructions(Order o) {
+        if (!o.isTicketOrder() || o.getStatus() != OrderStatus.CONFIRMEE || o.getPaidAt() != null) {
+            return null;
+        }
+        String number = policy.transferNumber();
+        String digits = number.replaceAll("[^0-9]", "");
+        String text = java.net.URLEncoder.encode("Preuve de paiement — commande " + o.getNumber() + " ("
+                + o.total().amount() + " F CFA)", java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        return new TransferInstructions(number, "https://wa.me/" + digits + "?text=" + text,
+                o.getCreatedAt() == null ? null : o.getCreatedAt().plus(policy.ticketReservationDuration()));
     }
 
     // ---------- Expiration (RG-05) ----------
@@ -378,6 +400,26 @@ public class OrderService {
         inventory.release(o);
         events.publishEvent(new OrderCancelledEvent(o.getId(), o.getNumber(), true));
         log.info("Order {} expired: reservations released", o.getNumber());
+        return true;
+    }
+
+    /** Réservations de billets non payées dans le délai (tickets.reservation.hours). */
+    @Transactional(readOnly = true)
+    public List<Long> unpaidTicketReservations() {
+        return orders.findUnpaidTicketReservations(clock.instant().minus(policy.ticketReservationDuration()));
+    }
+
+    /** Annule une réservation de billets non payée : places et article inclus libérés, billets annulés. */
+    public boolean expireTicketReservation(Long orderId) {
+        Order o = orders.findForUpdate(orderId).orElse(null);
+        if (o == null || !o.isTicketOrder() || o.getStatus() != OrderStatus.CONFIRMEE || o.getPaidAt() != null
+                || o.getCreatedAt().plus(policy.ticketReservationDuration()).isAfter(clock.instant())) {
+            return false;
+        }
+        o.transitionTo(OrderStatus.ANNULEE, clock.instant());
+        inventory.restore(o, null);
+        events.publishEvent(new OrderCancelledEvent(o.getId(), o.getNumber(), true));
+        log.info("Ticket reservation {} expired unpaid: seats released", o.getNumber());
         return true;
     }
 

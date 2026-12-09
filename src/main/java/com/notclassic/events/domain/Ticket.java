@@ -29,7 +29,8 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Ticket extends BaseEntity {
 
-    public enum Status { VALID, USED, CANCELLED }
+    /** RESERVED : QR de réservation, l'entrée n'est possible qu'une fois le paiement validé (VALID). */
+    public enum Status { RESERVED, VALID, USED, CANCELLED }
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sans 0/O ni 1/I
@@ -81,7 +82,8 @@ public class Ticket extends BaseEntity {
     private Long checkedInBy;
 
     public Ticket(Long orderId, Long orderItemId, TicketTier tier, Long userId, String holderName, String holderEmail,
-                  Long includedVariantId, String includedItem) {
+                  Long includedVariantId, String includedItem, Status initialStatus) {
+        this.status = initialStatus;
         this.code = newCode();
         this.orderId = orderId;
         this.orderItemId = orderItemId;
@@ -120,8 +122,15 @@ public class Ticket extends BaseEntity {
         checkedInBy = staffId;
     }
 
+    /** Paiement validé : la réservation devient un billet valable pour l'entrée (même QR code). */
+    public void validate() {
+        if (status == Status.RESERVED) {
+            status = Status.VALID;
+        }
+    }
+
     public void cancel() {
-        if (status == Status.VALID) {
+        if (status == Status.VALID || status == Status.RESERVED) {
             status = Status.CANCELLED;
         }
     }

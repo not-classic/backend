@@ -5,18 +5,7 @@ spring:
     # GreenMail (tests) : jamais le Mailpit du poste de dev
     port: 3025
 
-# FedaPay : jamais les vraies clés en test (les appels HTTP sont simulés)
-fedapay:
-  base-url: https://fedapay.test/v1
-  secret-key: sk_test_dummy
-  webhook-secret: whsec_test
-  callback-url: http://localhost:8080/api/payments/callback
-
 notclassic:
-  # Indépendant du BACKEND/.env du poste : Mobile Money simulé, sauf test FedaPay dédié
-  payment:
-    mobile-money-provider: fake
-    card-provider: fake
   jwt:
     secret: dGVzdC1vbmx5LXNlY3JldC1ub3QtY2xhc3NpYy10aGluay1kaWZmZXJlbnQtd2Vhci1kaWZm
   rate-limit:
