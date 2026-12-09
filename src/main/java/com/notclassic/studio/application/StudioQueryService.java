@@ -10,6 +10,7 @@ import com.notclassic.studio.api.dto.StudioDtos.ColorDto;
 import com.notclassic.studio.api.dto.StudioDtos.DesignDto;
 import com.notclassic.studio.api.dto.StudioDtos.GarmentTypeSummaryDto;
 import com.notclassic.studio.api.dto.StudioDtos.MockupDto;
+import com.notclassic.studio.api.dto.StudioDtos.Model3dDto;
 import com.notclassic.studio.api.dto.StudioDtos.SizeDto;
 import com.notclassic.studio.api.dto.StudioDtos.SizeGuideDto;
 import com.notclassic.studio.api.dto.StudioDtos.StudioConfigDto;
@@ -17,6 +18,7 @@ import com.notclassic.studio.domain.GarmentView;
 import com.notclassic.studio.domain.Gender;
 import com.notclassic.studio.domain.MockupTemplate;
 import com.notclassic.studio.infrastructure.DesignRepository;
+import com.notclassic.studio.infrastructure.GarmentModelRepository;
 import com.notclassic.studio.infrastructure.MockupTemplateRepository;
 import com.notclassic.studio.infrastructure.PrintZoneRepository;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,7 @@ public class StudioQueryService {
     private final MockupTemplateRepository mockups;
     private final PrintZoneRepository zones;
     private final DesignRepository designs;
+    private final GarmentModelRepository models;
     private final StudioMapper mapper;
 
     /** Types personnalisables qui ont au moins un mockup (sinon rien à afficher dans le canvas). */
@@ -73,7 +76,10 @@ public class StudioQueryService {
                 zones.findAllByGarmentTypeIdAndActiveTrueOrderByPositionAscIdAsc(g.id()).stream()
                         .map(z -> mapper.toDto(z, locale)).toList(),
                 g.sizeGuide() == null ? null
-                        : new SizeGuideDto(g.sizeGuide(), LocalizedText.resolve(g.sizeGuideNote(), locale)));
+                        : new SizeGuideDto(g.sizeGuide(), LocalizedText.resolve(g.sizeGuideNote(), locale)),
+                models.findByGarmentTypeId(g.id())
+                        .map(m -> new Model3dDto(m.getModelUrl(), m.getFabricMaterial(), m.getDecal(), m.getCameraDistance()))
+                        .orElse(null));
     }
 
     /** Bibliothèque de designs (EF-17), filtrable par code de zone, type de vêtement et étiquette. */

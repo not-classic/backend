@@ -5,15 +5,19 @@ import com.notclassic.shared.api.ApiException;
 import com.notclassic.studio.api.StudioMapper;
 import com.notclassic.studio.api.dto.AdminStudioDtos.DesignRequest;
 import com.notclassic.studio.api.dto.AdminStudioDtos.DesignResponse;
+import com.notclassic.studio.api.dto.AdminStudioDtos.GarmentModelRequest;
+import com.notclassic.studio.api.dto.AdminStudioDtos.GarmentModelResponse;
 import com.notclassic.studio.api.dto.AdminStudioDtos.MockupRequest;
 import com.notclassic.studio.api.dto.AdminStudioDtos.MockupResponse;
 import com.notclassic.studio.api.dto.AdminStudioDtos.ZoneRequest;
 import com.notclassic.studio.api.dto.AdminStudioDtos.ZoneResponse;
 import com.notclassic.studio.domain.Design;
 import com.notclassic.studio.domain.DesignStatus;
+import com.notclassic.studio.domain.GarmentModel;
 import com.notclassic.studio.domain.MockupTemplate;
 import com.notclassic.studio.domain.PrintZone;
 import com.notclassic.studio.infrastructure.DesignRepository;
+import com.notclassic.studio.infrastructure.GarmentModelRepository;
 import com.notclassic.studio.infrastructure.MockupTemplateRepository;
 import com.notclassic.studio.infrastructure.PrintZoneRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +37,7 @@ public class StudioAdminService {
     private final PrintZoneRepository zones;
     private final MockupTemplateRepository mockups;
     private final DesignRepository designs;
+    private final GarmentModelRepository models;
     private final GarmentTypeQueryService garmentTypes;
     private final StudioMapper mapper;
 
@@ -129,6 +134,48 @@ public class StudioAdminService {
         mockup.setMaskUrl(blankToNull(req.maskUrl()));
         mockup.setWidthPx(req.widthPx());
         mockup.setHeightPx(req.heightPx());
+    }
+
+    // ---------- Modèle 3D ----------
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<GarmentModelResponse> getModel(Long garmentTypeId) {
+        return models.findByGarmentTypeId(garmentTypeId).map(StudioAdminService::toResponse);
+    }
+
+    public GarmentModelResponse putModel(Long garmentTypeId, GarmentModelRequest req) {
+        requireGarmentType(garmentTypeId);
+        validateDecal(req.decal());
+        GarmentModel model = models.findByGarmentTypeId(garmentTypeId).orElseGet(GarmentModel::new);
+        model.setGarmentTypeId(garmentTypeId);
+        model.setModelUrl(req.modelUrl());
+        model.setFabricMaterial(blankToNull(req.fabricMaterial()));
+        model.setDecal(req.decal());
+        model.setCameraDistance(req.cameraDistance() == null ? 3 : req.cameraDistance());
+        return toResponse(models.save(model));
+    }
+
+    public void deleteModel(Long garmentTypeId) {
+        models.findByGarmentTypeId(garmentTypeId).ifPresent(models::delete);
+    }
+
+    /** decal = {"front":{"position":[x,y,z],"scale":[w,h,d]},"back":{...}} : 3 nombres par vecteur. */
+    static void validateDecal(java.util.Map<String, Object> decal) {
+        for (String side : List.of("front", "back")) {
+            if (!(decal.get(side) instanceof java.util.Map<?, ?> m)
+                    || !isVector(m.get("position")) || !isVector(m.get("scale"))) {
+                throw ApiException.unprocessable("studio.invalid-decal",
+                        "decal." + side + " needs position and scale as [x, y, z] numbers.");
+            }
+        }
+    }
+
+    private static boolean isVector(Object value) {
+        return value instanceof List<?> list && list.size() == 3 && list.stream().allMatch(v -> v instanceof Number);
+    }
+
+    private static GarmentModelResponse toResponse(GarmentModel m) {
+        return new GarmentModelResponse(m.getGarmentTypeId(), m.getModelUrl(), m.getFabricMaterial(), m.getDecal(), m.getCameraDistance());
     }
 
     // ---------- Designs ----------

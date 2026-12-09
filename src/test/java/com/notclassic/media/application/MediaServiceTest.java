@@ -67,6 +67,18 @@ class MediaServiceTest {
     }
 
     @Test
+    void acceptsGlbModelsUpTo25Megabytes() {
+        byte[] glb = new byte[12 * 1024 * 1024];
+        System.arraycopy("glTF".getBytes(), 0, glb, 0, 4);
+        Upload upload = service.upload(glb, Folder.MODELS);
+        assertThat(upload.contentType()).isEqualTo("model/gltf-binary");
+        assertThat(upload.key()).endsWith(".glb").matches(MediaService.KEY_REGEX);
+        byte[] tooBig = new byte[(int) MediaService.MAX_MODEL_BYTES + 1];
+        System.arraycopy("glTF".getBytes(), 0, tooBig, 0, 4);
+        assertThatThrownBy(() -> service.upload(tooBig, Folder.MODELS)).isInstanceOf(ApiException.class);
+    }
+
+    @Test
     void reportsStorageFailureAs503() throws IOException {
         MediaStorage down = new InMemoryStorage() {
             @Override

@@ -46,10 +46,14 @@ public final class StudioDtos {
     public record SizeGuideDto(Map<String, Object> measurements, String note) {
     }
 
-    /** Tout ce qu'il faut au canvas pour un type de vêtement (EF-14 à EF-22). */
+    /** Modèle 3D importé (absent = modèle procédural de démonstration côté navigateur). */
+    public record Model3dDto(String modelUrl, String fabricMaterial, Map<String, Object> decal, double cameraDistance) {
+    }
+
+    /** Tout ce qu'il faut au canvas pour un type de vêtement (EF-14 à EF-22, vue 3D EF-26). */
     public record StudioConfigDto(Long id, String code, String name, MoneyDto basePrice, List<ColorDto> colors,
                                   List<SizeDto> sizes, List<MockupDto> mockups, List<ZoneDto> zones,
-                                  SizeGuideDto sizeGuide) {
+                                  SizeGuideDto sizeGuide, Model3dDto model3d) {
     }
 
     public record DesignDto(Long id, String name, String fileUrl, String thumbnailUrl, List<String> tags,

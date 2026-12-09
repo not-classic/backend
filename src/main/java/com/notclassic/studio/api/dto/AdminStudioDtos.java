@@ -61,6 +61,18 @@ public final class AdminStudioDtos {
                                  String shadowLayerUrl, String maskUrl, int widthPx, int heightPx) {
     }
 
+    public record GarmentModelRequest(
+            @NotBlank @Size(max = 2048) String modelUrl,
+            @Size(max = 80) String fabricMaterial,
+            @NotNull Map<String, Object> decal,
+            @DecimalMin(value = "0.1") @DecimalMax("50") Double cameraDistance
+    ) {
+    }
+
+    public record GarmentModelResponse(Long garmentTypeId, String modelUrl, String fabricMaterial,
+                                       Map<String, Object> decal, double cameraDistance) {
+    }
+
     public record DesignRequest(
             @NotBlank @Size(max = 120) String name,
             @NotBlank @Size(max = 2048) String fileUrl,

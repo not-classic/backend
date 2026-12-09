@@ -25,7 +25,9 @@ class FlywaySchemaIT extends AbstractIntegrationTest {
             "supplier_order", "supplier_order_item", "notification", "site_setting", "community_join_event",
             "mindset_block", "testimonial",
             // V4 : médias stockés dans PostgreSQL
-            "media_file");
+            "media_file",
+            // V5 : identités Google / Apple, modèles 3D du Studio
+            "user_identity", "garment_model");
 
     @Autowired
     JdbcTemplate jdbc;

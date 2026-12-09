@@ -3,6 +3,8 @@ package com.notclassic.studio.api;
 import com.notclassic.shared.config.OpenApiConfig;
 import com.notclassic.studio.api.dto.AdminStudioDtos.DesignRequest;
 import com.notclassic.studio.api.dto.AdminStudioDtos.DesignResponse;
+import com.notclassic.studio.api.dto.AdminStudioDtos.GarmentModelRequest;
+import com.notclassic.studio.api.dto.AdminStudioDtos.GarmentModelResponse;
 import com.notclassic.studio.api.dto.AdminStudioDtos.MockupRequest;
 import com.notclassic.studio.api.dto.AdminStudioDtos.MockupResponse;
 import com.notclassic.studio.api.dto.AdminStudioDtos.ZoneRequest;
@@ -79,6 +81,23 @@ public class AdminStudioController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMockup(@PathVariable Long id) {
         service.deleteMockup(id);
+    }
+
+    @GetMapping("/garment-models/{garmentTypeId}")
+    public org.springframework.http.ResponseEntity<GarmentModelResponse> model(@PathVariable Long garmentTypeId) {
+        return service.getModel(garmentTypeId).map(org.springframework.http.ResponseEntity::ok)
+                .orElse(org.springframework.http.ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/garment-models/{garmentTypeId}")
+    public GarmentModelResponse putModel(@PathVariable Long garmentTypeId, @Valid @RequestBody GarmentModelRequest request) {
+        return service.putModel(garmentTypeId, request);
+    }
+
+    @DeleteMapping("/garment-models/{garmentTypeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteModel(@PathVariable Long garmentTypeId) {
+        service.deleteModel(garmentTypeId);
     }
 
     @GetMapping("/designs")
