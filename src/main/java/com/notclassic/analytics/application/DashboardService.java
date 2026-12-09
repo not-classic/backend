@@ -47,11 +47,17 @@ public class DashboardService {
     public record RecentCreation(String id, String garment, String previewUrl, long price, String createdAt) {
     }
 
+    /** OUR EVENTS : événements publiés à venir, billets vendus, remplissage du prochain événement. */
+    public record EventsRecap(long upcoming, long ticketsSold, long ticketRevenue, String nextTitle, String nextStartsAt,
+                              long nextSold, long nextCapacity) {
+    }
+
     public record Dashboard(LocalDate from, LocalDate to, int days, String currency, Kpis current, Kpis previous,
                             List<DayValue> revenueByDay, List<DayValue> creationsByDay,
                             List<LabelValue> ordersByStatus, List<LabelValue> topProducts,
                             List<LabelValue> topDesigns, List<LabelValue> zones, List<LabelValue> garments,
-                            List<StockAlert> stockAlerts, CatalogRecap catalog, List<RecentCreation> recentCreations) {
+                            List<StockAlert> stockAlerts, CatalogRecap catalog, List<RecentCreation> recentCreations,
+                            EventsRecap events) {
     }
 
     public Dashboard dashboard(int days) {
@@ -62,7 +68,7 @@ public class DashboardService {
                 kpis(from, to), kpis(prevFrom, from.minusDays(1)),
                 revenueByDay(from, to), creationsByDay(from, to),
                 ordersByStatus(from, to), topProducts(from, to), topDesigns(from, to), zones(from, to),
-                garments(from, to), stockAlerts(), catalog(), recentCreations());
+                garments(from, to), stockAlerts(), catalog(), recentCreations(), events());
     }
 
     /** Ventes sur une période libre (contrat : GET /admin/stats/sales?from=&to=). */
@@ -213,6 +219,30 @@ public class DashboardService {
                 """, new MapSqlParameterSource(), (rs, i) -> new RecentCreation(rs.getString("id"), rs.getString("garment"),
                 rs.getString("preview_front_url"), rs.getLong("computed_price_minor"),
                 rs.getObject("created_at", java.time.OffsetDateTime.class).toString()));
+    }
+
+    private EventsRecap events() {
+        return jdbc.queryForObject("""
+                with upcoming as (
+                  select e.id, e.title->>'fr' as title, e.starts_at,
+                         coalesce(sum(t.sold_quantity), 0) as sold,
+                         coalesce(sum(t.quantity) filter (where t.active), 0) as capacity
+                  from event e left join event_ticket_tier t on t.event_id = e.id
+                  where e.status = 'PUBLISHED' and e.starts_at > now()
+                  group by e.id)
+                select
+                  (select count(*) from upcoming) as upcoming,
+                  (select coalesce(sum(sold_quantity), 0) from event_ticket_tier) as sold,
+                  (select coalesce(sum(sold_quantity * price_minor), 0) from event_ticket_tier where currency = 'XOF') as revenue,
+                  n.title, n.starts_at, coalesce(n.sold, 0) as next_sold, coalesce(n.capacity, 0) as next_capacity
+                from (select 1) one
+                left join (select * from upcoming order by starts_at limit 1) n on true
+                """, new MapSqlParameterSource(), (rs, i) -> {
+            java.time.OffsetDateTime next = rs.getObject("starts_at", java.time.OffsetDateTime.class);
+            return new EventsRecap(rs.getLong("upcoming"), rs.getLong("sold"), rs.getLong("revenue"),
+                    rs.getString("title"), next == null ? null : next.toString(),
+                    rs.getLong("next_sold"), rs.getLong("next_capacity"));
+        });
     }
 
     private List<LabelValue> labelValues(String sql, MapSqlParameterSource params) {

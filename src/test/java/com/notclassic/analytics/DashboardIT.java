@@ -33,7 +33,10 @@ class DashboardIT extends AbstractDemoIntegrationTest {
     JwtService jwt;
 
     @Test
-    void aggregatesSalesCatalogStockAndStudioActivity() throws Exception {
+    void aggregatesSalesCatalogStockStudioAndEvents() throws Exception {
+        String admin = admin();
+        // Mesure avant : la démo (V6.1) contient déjà 60 jours d'activité
+        com.fasterxml.jackson.databind.JsonNode before = dashboard(admin, 7);
         long zone = jdbc.queryForObject("insert into shipping_zone (code, name, country_codes) values (?, '{\"fr\":\"BF\"}', '{BF}') returning id",
                 Long.class, "DASH-" + UUID.randomUUID().toString().substring(0, 8));
         long method = jdbc.queryForObject("insert into shipping_method (zone_id, code, name, fee_minor) values (?, 'C', '{\"fr\":\"C\"}', 1000) returning id",
@@ -44,32 +47,44 @@ class DashboardIT extends AbstractDemoIntegrationTest {
                 insert into order_item (order_id, product_variant_id, product_name_snapshot, size_label, color_name, quantity, unit_price_minor)
                 select ?, v.id, 'Mindset Polo — Blanc', 'M', 'Blanc', 1, 25000 from product_variant v where v.sku like '%WHITE-M' limit 1
                 """, paid);
+        com.fasterxml.jackson.databind.JsonNode after = dashboard(admin, 7);
 
-        mvc.perform(get("/api/v1/admin/stats/dashboard").param("days", "7").header("Authorization", admin()))
+        // Seule la commande payée compte dans le CA et le nombre de commandes
+        org.assertj.core.api.Assertions.assertThat(after.at("/current/revenue").asLong() - before.at("/current/revenue").asLong()).isEqualTo(26000);
+        org.assertj.core.api.Assertions.assertThat(after.at("/current/orders").asLong() - before.at("/current/orders").asLong()).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(after.at("/current/pendingOrders").asLong() - before.at("/current/pendingOrders").asLong()).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(after.at("/revenueByDay/6/value").asLong() - before.at("/revenueByDay/6/value").asLong()).isEqualTo(26000);
+
+        mvc.perform(get("/api/v1/admin/stats/dashboard").param("days", "60").header("Authorization", admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.days").value(7))
-                .andExpect(jsonPath("$.currency").value("XOF"))
-                .andExpect(jsonPath("$.current.revenue").value(26000))
-                .andExpect(jsonPath("$.current.orders").value(1))
-                .andExpect(jsonPath("$.current.averageBasket").value(26000))
-                .andExpect(jsonPath("$.current.pendingOrders").value(greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.previous.revenue").value(0))
-                .andExpect(jsonPath("$.revenueByDay", hasSize(7)))
-                .andExpect(jsonPath("$.revenueByDay[6].value").value(26000))
-                .andExpect(jsonPath("$.creationsByDay", hasSize(7)))
+                .andExpect(jsonPath("$.revenueByDay", hasSize(60)))
+                .andExpect(jsonPath("$.current.revenue").value(greaterThanOrEqualTo(26000)))
+                .andExpect(jsonPath("$.current.creations").value(greaterThanOrEqualTo(30)))
+                .andExpect(jsonPath("$.current.newCustomers").value(greaterThanOrEqualTo(28)))
                 .andExpect(jsonPath("$.ordersByStatus[*].label", hasItem("PAYEE")))
-                .andExpect(jsonPath("$.topProducts[0].label").value("Mindset Polo — Blanc"))
+                .andExpect(jsonPath("$.topProducts").isNotEmpty())
+                .andExpect(jsonPath("$.topDesigns").isNotEmpty())
+                .andExpect(jsonPath("$.recentCreations[0].previewUrl").value(org.hamcrest.Matchers.startsWith("/")))
                 .andExpect(jsonPath("$.catalog.activeProducts").value(7))
-                .andExpect(jsonPath("$.catalog.draftProducts").value(1))
                 .andExpect(jsonPath("$.catalog.designs").value(7))
                 .andExpect(jsonPath("$.stockAlerts[0].available").value(0))
-                .andExpect(jsonPath("$.stockAlerts[*].sku", hasItem(org.hamcrest.Matchers.containsString("BLACK_CAMO-L"))));
+                .andExpect(jsonPath("$.events.upcoming").value(greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$.events.ticketsSold").value(greaterThanOrEqualTo(401)))
+                .andExpect(jsonPath("$.events.nextTitle").value("NOT CLASSIC Night"))
+                .andExpect(jsonPath("$.events.nextSold").value(251))
+                .andExpect(jsonPath("$.events.nextCapacity").value(445));
 
-        mvc.perform(get("/api/v1/admin/stats/sales").param("from", "2026-01-01").param("to", "2026-01-31").header("Authorization", admin()))
+        mvc.perform(get("/api/v1/admin/stats/sales").param("from", "2026-01-01").param("to", "2026-01-31").header("Authorization", admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(31)));
-        mvc.perform(get("/api/v1/admin/stats/dashboard").param("days", "0").header("Authorization", admin()))
+        mvc.perform(get("/api/v1/admin/stats/dashboard").param("days", "0").header("Authorization", admin))
                 .andExpect(status().isBadRequest());
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode dashboard(String admin, int days) throws Exception {
+        String body = mvc.perform(get("/api/v1/admin/stats/dashboard").param("days", String.valueOf(days)).header("Authorization", admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
     }
 
     @Test

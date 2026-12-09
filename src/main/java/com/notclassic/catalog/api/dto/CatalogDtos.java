@@ -60,6 +60,13 @@ public final class CatalogDtos {
                                    SizeGuideDto sizeGuide) {
     }
 
+    /** Article inclus dans un billet d'événement : visuel et déclinaisons (taille / couleur) au choix. */
+    public record IncludedProductDto(Long id, String slug, String name, String imageUrl, List<IncludedOptionDto> options) {
+    }
+
+    public record IncludedOptionDto(Long variantId, String colorName, String sizeLabel, boolean available) {
+    }
+
     /** Valeurs disponibles pour les filtres de la boutique. */
     public record FacetsDto(List<CategoryDto> categories, List<CollectionDto> collections,
                             List<ColorDto> colors, List<SizeDto> sizes) {

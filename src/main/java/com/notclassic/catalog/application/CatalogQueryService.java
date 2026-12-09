@@ -131,6 +131,30 @@ public class CatalogQueryService {
                 sizes.findAllByOrderBySortOrderAscIdAsc().stream().map(mapper::toDto).toList());
     }
 
+    /** API publique pour le module events : articles inclus dans les billets (quel que soit leur statut boutique). */
+    public Map<Long, com.notclassic.catalog.api.dto.CatalogDtos.IncludedProductDto> includedProducts(java.util.Collection<Long> ids, Locale locale) {
+        Map<Long, com.notclassic.catalog.api.dto.CatalogDtos.IncludedProductDto> result = new LinkedHashMap<>();
+        if (ids.isEmpty()) {
+            return result;
+        }
+        for (Product p : products.findAllById(ids)) {
+            List<com.notclassic.catalog.api.dto.CatalogDtos.IncludedOptionDto> options = p.getVariants().stream()
+                    .filter(ProductVariant::isActive)
+                    .sorted(Comparator.comparingInt(v -> v.getSize().getSortOrder()))
+                    .map(v -> new com.notclassic.catalog.api.dto.CatalogDtos.IncludedOptionDto(v.getId(),
+                            LocalizedText.resolve(v.getColor().getName(), locale), v.getSize().getLabel(), v.isAvailable()))
+                    .toList();
+            result.put(p.getId(), new com.notclassic.catalog.api.dto.CatalogDtos.IncludedProductDto(p.getId(), p.getSlug(),
+                    LocalizedText.resolve(p.getName(), locale), p.primaryImage().map(m -> m.getUrl()).orElse(null), options));
+        }
+        return result;
+    }
+
+    /** Existence d'un produit (validation des billets côté back-office). */
+    public boolean productExists(Long id) {
+        return products.existsById(id);
+    }
+
     private List<ProductCardDto> toCards(List<Product> list, Locale locale) {
         if (list.isEmpty()) {
             return List.of();
