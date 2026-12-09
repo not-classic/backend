@@ -46,6 +46,16 @@ public class SettingsService {
         return find(key).orElseThrow(() -> ApiException.notFound("settings.not-found", "Unknown setting " + key + "."));
     }
 
+    /** Liste « A,B,C » (villes, pays) ; vide si absente. */
+    public List<String> getList(String key) {
+        return find(key).map(v -> java.util.Arrays.stream(v.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList())
+                .orElse(List.of());
+    }
+
+    public BigDecimal getDecimal(String key, BigDecimal defaultValue) {
+        return find(key).filter(SettingsService::isPositiveDecimal).map(BigDecimal::new).orElse(defaultValue);
+    }
+
     public boolean getBoolean(String key, boolean defaultValue) {
         return find(key).map(Boolean::parseBoolean).orElse(defaultValue);
     }
@@ -91,6 +101,8 @@ public class SettingsService {
             require(value.equals("true") || value.equals("false"), key, "must be true or false");
         } else if (key.endsWith(".email")) {
             require(value.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"), key, "must be an e-mail address");
+        } else if (key.endsWith(".countries")) {
+            require(value.matches("^[A-Z]{2}(,[A-Z]{2})*$"), key, "must be ISO country codes separated by commas");
         } else if (key.startsWith("currency.rate.")) {
             require(isPositiveDecimal(value), key, "must be a positive number");
         } else if (key.endsWith(".minutes")) {

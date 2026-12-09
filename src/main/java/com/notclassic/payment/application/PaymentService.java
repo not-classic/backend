@@ -1,0 +1,175 @@
+package com.notclassic.payment.application;
+
+import com.notclassic.ordering.application.OrderService;
+import com.notclassic.ordering.application.OrderService.PayableOrder;
+import com.notclassic.ordering.domain.OrderEvents.OrderCancelledEvent;
+import com.notclassic.ordering.domain.OrderEvents.OrderDeliveredEvent;
+import com.notclassic.ordering.domain.OrderEvents.OrderRefundedEvent;
+import com.notclassic.payment.application.PaymentGateway.Initiation;
+import com.notclassic.payment.application.PaymentGateway.InvalidWebhookException;
+import com.notclassic.payment.application.PaymentGateway.PaymentRequest;
+import com.notclassic.payment.application.PaymentGateway.ProviderStatus;
+import com.notclassic.payment.domain.Payment;
+import com.notclassic.payment.infrastructure.PaymentRepository;
+import com.notclassic.shared.api.ApiException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+
+/**
+ * Paiement (UC10) : initiation chez le prestataire, webhooks signés et idempotents (clé provider_reference),
+ * vérification serveur à serveur avant toute confirmation, paiement à la livraison.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class PaymentService {
+
+    static final String COD_PROVIDER = "cod";
+
+    private final PaymentRepository payments;
+    private final PaymentGatewayResolver gateways;
+    private final OrderService orders;
+    private final PaymentProperties properties;
+    private final Clock clock;
+
+    public record Started(Long paymentId, String method, String status, String paymentUrl, String orderStatus) {
+    }
+
+    public record PaymentState(String orderNumber, String orderStatus, Instant reservationExpiresAt, String paymentStatus,
+                               String paymentMethod, String failureReason) {
+    }
+
+    // ---------- Initiation ----------
+
+    public Started start(String number, String token, String rawMethod) {
+        PayableOrder order = orders.payable(number, token);
+        Payment.Method method = parse(rawMethod);
+        if (!order.awaitingPayment()) {
+            throw ApiException.conflict("payment.order-not-payable", "This order is no longer awaiting payment (" + order.status() + ").");
+        }
+        Instant now = clock.instant();
+        if (order.reservationExpiresAt() != null && !order.reservationExpiresAt().isAfter(now)) {
+            throw ApiException.conflict("payment.order-expired", "The 15-minute reservation has expired: please order again.");
+        }
+        if (!order.allowedMethods().contains(method.name())) {
+            throw ApiException.unprocessable("payment.method-not-allowed", "This payment method is not available for this order.");
+        }
+
+        if (method == Payment.Method.CASH_ON_DELIVERY) {
+            Payment p = payments.save(new Payment(order.id(), method, COD_PROVIDER, order.total(), null));
+            p.awaitProvider(null, null); // encaissé à la livraison
+            orders.confirmCashOnDelivery(order.id());
+            return new Started(p.getId(), method.name(), p.getStatus().name(), null, "CONFIRMEE");
+        }
+
+        PaymentGateway gateway = gateways.forMethod(method);
+        Payment p = payments.saveAndFlush(new Payment(order.id(), method, gateway.provider(), order.total(),
+                order.reservationExpiresAt()));
+        Initiation init = gateway.initiate(new PaymentRequest(p.getId(), order.number(), order.total(), method,
+                order.email(), order.locale(), properties.frontendUrl() + "/commande/" + order.number(),
+                properties.apiUrl() + "/api/v1/webhooks/payments/" + gateway.provider(), order.reservationExpiresAt()));
+        p.awaitProvider(init.providerReference(), init.paymentUrl());
+        log.info("Payment {} started for order {} via {} ({})", p.getId(), order.number(), gateway.provider(), method);
+        return new Started(p.getId(), method.name(), p.getStatus().name(), init.paymentUrl(), order.status().name());
+    }
+
+    // ---------- Webhooks ----------
+
+    /** Notification du prestataire : signature vérifiée (401 sinon), puis état redemandé au prestataire. */
+    public void handleWebhook(String provider, String body, Map<String, String> headers) {
+        PaymentGateway gateway = gateways.byProvider(provider)
+                .orElseThrow(() -> ApiException.notFound("payment.unknown-provider", "Unknown payment provider."));
+        String reference;
+        try {
+            reference = gateway.verifyWebhook(body, headers);
+        } catch (InvalidWebhookException e) {
+            log.warn("Rejected {} webhook: {}", provider, e.getMessage());
+            throw ApiException.unauthorized("payment.invalid-signature", "Invalid webhook signature.");
+        }
+        if (reference == null || reference.isBlank()) {
+            throw ApiException.badRequest("payment.missing-reference", "The notification has no transaction reference.");
+        }
+        reconcile(gateway, reference);
+    }
+
+    /** Idempotent : une notification rejouée ou en double ne modifie rien une fois le paiement tranché. */
+    void reconcile(PaymentGateway gateway, String reference) {
+        Payment p = payments.findForUpdate(gateway.provider(), reference).orElse(null);
+        if (p == null) {
+            log.warn("Webhook for unknown {} transaction {}", gateway.provider(), reference);
+            return;
+        }
+        if (!p.isPending()) {
+            log.debug("Webhook for payment {} already {}: ignored", p.getId(), p.getStatus());
+            return;
+        }
+        ProviderStatus status = gateway.fetchStatus(reference);
+        switch (status.outcome()) {
+            case PENDING -> {
+            }
+            case FAILED -> p.fail(status.reason() == null ? "Declined" : status.reason(), status.rawPayload());
+            case EXPIRED -> p.expire();
+            case SUCCEEDED -> {
+                if (status.amount() == null || !status.amount().equals(p.amount())) {
+                    p.fail("Amount mismatch: expected " + p.amount() + ", provider reported " + status.amount(), status.rawPayload());
+                    log.error("Payment {}: amount mismatch ({} vs {})", p.getId(), p.amount(), status.amount());
+                } else if (orders.markPaid(p.getOrderId(), p.getMethod().name())) {
+                    p.confirm(clock.instant(), status.rawPayload());
+                } else {
+                    // Payé alors que la commande avait expiré ou était déjà payée : à rembourser manuellement
+                    p.fail("PAID_AFTER_ORDER_CLOSED: refund required", status.rawPayload());
+                    log.error("Payment {} succeeded but order {} no longer awaited payment: refund required", p.getId(), p.getOrderId());
+                }
+            }
+        }
+    }
+
+    // ---------- Suivi ----------
+
+    @Transactional(readOnly = true)
+    public PaymentState state(String number, String token) {
+        PayableOrder order = orders.payable(number, token);
+        Payment last = payments.findFirstByOrderIdOrderByCreatedAtDesc(order.id()).orElse(null);
+        return new PaymentState(order.number(), order.status().name(), order.reservationExpiresAt(),
+                last == null ? null : last.getStatus().name(), last == null ? null : last.getMethod().name(),
+                last == null || last.getStatus() != Payment.Status.ECHOUE ? null : "DECLINED");
+    }
+
+    // ---------- Réactions au cycle de vie de la commande (même transaction) ----------
+
+    @EventListener
+    public void onOrderCancelled(OrderCancelledEvent event) {
+        payments.findAllByOrderIdOrderByCreatedAtDesc(event.orderId()).stream().filter(Payment::isPending).forEach(Payment::expire);
+    }
+
+    @EventListener
+    public void onOrderRefunded(OrderRefundedEvent event) {
+        // Le remboursement chez le prestataire reste une opération manuelle (tableau de bord du prestataire)
+        payments.findAllByOrderIdOrderByCreatedAtDesc(event.orderId()).stream()
+                .filter(p -> p.getStatus() == Payment.Status.CONFIRME).forEach(Payment::refund);
+    }
+
+    /** Paiement à la livraison : encaissé quand la commande est livrée. */
+    @EventListener
+    public void onOrderDelivered(OrderDeliveredEvent event) {
+        payments.findAllByOrderIdOrderByCreatedAtDesc(event.orderId()).stream()
+                .filter(p -> p.getMethod() == Payment.Method.CASH_ON_DELIVERY && p.isPending())
+                .forEach(p -> p.confirm(clock.instant(), null));
+    }
+
+    private static Payment.Method parse(String raw) {
+        try {
+            return Payment.Method.valueOf(raw);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw ApiException.unprocessable("payment.unknown-method", "Unknown payment method.");
+        }
+    }
+}

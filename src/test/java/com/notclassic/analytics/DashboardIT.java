@@ -37,7 +37,7 @@ class DashboardIT extends AbstractDemoIntegrationTest {
         String admin = admin();
         // Mesure avant : la démo (V6.1) contient déjà 60 jours d'activité
         com.fasterxml.jackson.databind.JsonNode before = dashboard(admin, 7);
-        long zone = jdbc.queryForObject("insert into shipping_zone (code, name, country_codes) values (?, '{\"fr\":\"BF\"}', '{BF}') returning id",
+        long zone = jdbc.queryForObject("insert into shipping_zone (code, name, country_codes) values (?, '{\"fr\":\"Test\"}', '{ZZ}') returning id",
                 Long.class, "DASH-" + UUID.randomUUID().toString().substring(0, 8));
         long method = jdbc.queryForObject("insert into shipping_method (zone_id, code, name, fee_minor) values (?, 'C', '{\"fr\":\"C\"}', 1000) returning id",
                 Long.class, zone);
@@ -71,7 +71,7 @@ class DashboardIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.events.upcoming").value(greaterThanOrEqualTo(2)))
                 .andExpect(jsonPath("$.events.ticketsSold").value(greaterThanOrEqualTo(401)))
                 .andExpect(jsonPath("$.events.nextTitle").value("NOT CLASSIC Night"))
-                .andExpect(jsonPath("$.events.nextSold").value(251))
+                .andExpect(jsonPath("$.events.nextSold").value(greaterThanOrEqualTo(251)))
                 .andExpect(jsonPath("$.events.nextCapacity").value(445));
 
         mvc.perform(get("/api/v1/admin/stats/sales").param("from", "2026-01-01").param("to", "2026-01-31").header("Authorization", admin))

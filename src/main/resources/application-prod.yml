@@ -25,3 +25,11 @@ springdoc:
 logging:
   level:
     root: INFO
+
+# Aucun prestataire simulé en production : choisir explicitement cinetpay / stripe
+notclassic:
+  payment:
+    mobile-money-provider: ${PAYMENT_MOBILE_MONEY_PROVIDER}
+    card-provider: ${PAYMENT_CARD_PROVIDER}
+    frontend-url: ${FRONTEND_URL}
+    api-url: ${API_URL}

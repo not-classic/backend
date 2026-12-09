@@ -69,6 +69,14 @@ notclassic:
     google-client-id: ${GOOGLE_CLIENT_ID:}
     apple-client-id: ${APPLE_CLIENT_ID:}
     apple-redirect-uri: ${APPLE_REDIRECT_URI:}
+  # Paiement : prestataire par famille de moyens (fake en dev ; cinetpay / stripe quand les clés sandbox sont fournies)
+  payment:
+    mobile-money-provider: ${PAYMENT_MOBILE_MONEY_PROVIDER:fake}
+    card-provider: ${PAYMENT_CARD_PROVIDER:fake}
+    frontend-url: ${FRONTEND_URL:http://localhost:5173}
+    api-url: ${API_URL:http://localhost:8080}
+    fake:
+      webhook-secret: ${FAKE_PAYMENT_WEBHOOK_SECRET:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   rate-limit:

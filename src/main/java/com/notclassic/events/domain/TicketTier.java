@@ -149,4 +149,9 @@ public class TicketTier extends BaseEntity {
     public void release(int count) {
         reservedQuantity = Math.max(0, reservedQuantity - Math.max(0, count));
     }
+
+    /** Remboursement : les billets vendus redeviennent disponibles. */
+    public void refund(int count) {
+        soldQuantity = Math.max(0, soldQuantity - Math.max(0, count));
+    }
 }

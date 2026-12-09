@@ -193,6 +193,32 @@ public class CustomizationService {
         return new QuoteDto(MoneyDto.from(v.quote().base()), lines, MoneyDto.from(v.quote().total()));
     }
 
+    /** Instantané d'une création pour la commande (RG-07) : prix calculé serveur à la création. */
+    public record OrderSnapshot(java.util.UUID id, String garmentName, String colorName, String sizeLabel,
+                                String previewUrl, com.notclassic.shared.domain.Money price, boolean orderable) {
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<OrderSnapshot> describeForOrder(java.util.UUID id, Locale locale) {
+        return customizations.findById(id).flatMap(c -> garmentTypes.find(c.getGarmentTypeId()).map(g -> {
+            CustomizationDto d = toDto(c, g, locale);
+            return new OrderSnapshot(c.getId(), d.garmentTypeName(), d.colorName(), d.sizeLabel(), c.getPreviewFrontUrl(),
+                    c.computedPrice(), c.getSizeId() != null && d.sizeLabel() != null);
+        }));
+    }
+
+    /** Commande créée : la création est figée (RG-04) ; la modifier en créera une nouvelle. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public OrderSnapshot lockForOrder(java.util.UUID id, Locale locale) {
+        OrderSnapshot snapshot = describeForOrder(id, locale)
+                .orElseThrow(() -> ApiException.unprocessable("studio.customization-not-found", "Creation not found."));
+        if (!snapshot.orderable()) {
+            throw ApiException.unprocessable("studio.size-required", "A size must be chosen for this creation.");
+        }
+        customizations.findById(id).orElseThrow().lock();
+        return snapshot;
+    }
+
     private CustomizationDto toDto(Customization c, GarmentTypeInfo g, Locale locale) {
         String colorName = g.colors().stream().filter(col -> col.id().equals(c.getColorId())).findFirst()
                 .map(col -> LocalizedText.resolve(col.name(), locale))
