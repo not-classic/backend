@@ -4,8 +4,55 @@ Dernière mise à jour : 9 décembre 2026.
 
 ## Sprint en cours
 
-**Sprint 1 — Catalogue + back-office produits : terminé.** Médias stockés dans PostgreSQL (décision du 9 décembre 2026).
-Prochain : Sprint 2 — Custom Studio.
+**Sprint 2 — Custom Studio : terminé.** Prochain : Sprint 3 — Panier, checkout, paiement.
+
+## Sprint 2 — fait
+
+### Backend
+- **`studio`** : `MockupTemplate` (calques base / masque / ombres par mannequin et vue), `PrintZone`, `Design`
+  (+ compatibilités `design_zone`), `Customization` (UUID, figée, `lock()` prêt pour la commande — RG-04),
+  `DesignPlacement`. Les types de vêtement, couleurs et tailles du catalogue sont référencés **par identifiant** et
+  lus via le service public `GarmentTypeQueryService` (aucun accès aux entités / repositories de `catalog`).
+- Règles pures testées : `StudioPricing` (RG-02 : base + zones + designs premium) et `PlacementBounds` (RG-03 : le
+  design, rotation comprise, reste dans sa zone ; calcul en pixels du mockup), dupliquée à l'identique dans
+  `FRONTEND/src/studio/geometry.ts`.
+- API : `GET /studio/garment-types`, `GET /studio/garment-types/{id}/config`, `GET /designs?zone=&garmentTypeId=&tag=`,
+  `POST /studio/quote`, `POST /customizations` (aperçus PNG stockés dans PostgreSQL via `media`, prix **toujours
+  recalculé**, jeton de partage `nc-xxxxxxxxxx` si `save=true`, rattachée au client connecté),
+  `GET /customizations/{shareToken}`, `GET /me/customizations`.
+- Validation serveur : type personnalisable, couleur et taille proposées (tailles du guide), designs actifs,
+  zone existante et compatible, une seule fois par zone, bornes géométriques ; codes d'erreur `studio.*` (422).
+- Admin : `/admin/garment-types` (prix de base, personnalisable, couleurs), `/admin/print-zones`, `/admin/mockups`,
+  `/admin/designs` (zones compatibles, archivage, suppression refusée si utilisé).
+- Sécurité : `POST /customizations` limité à 20 requêtes / 10 min / IP (écrit deux images en base) ;
+  cache HTTP + ETag sur `/studio/*` et `/designs`.
+- Démo `db/demo/V4_1__seed_studio_demo.sql` : 12 mockups (T-shirt, polo, hoodie × homme/femme × face/dos),
+  14 zones, 7 designs NOT CLASSIC et leurs compatibilités. Visuels générés par `FRONTEND/scripts/generate_studio_demo.py`.
+- Tests : 66 unitaires + 35 d'intégration (Studio de bout en bout sur la vraie démo, admin Studio sur base vierge).
+
+### Frontend
+- Page **CUSTOM STUDIO** (Konva, chargé uniquement sur `/studio`) : choix du vêtement (vignettes composées en CSS),
+  mannequin H/F, couleur, vue face/dos, zoom 100–250 % avec déplacement, zones (incompatibles grisées dans la
+  bibliothèque), designs filtrables par étiquette, glisser **borné à la zone**, échelle et rotation, déplacement fin
+  au clavier (flèches, Suppr), prix serveur détaillé (anti-rebond 300 ms), taille, ADD TO CART (export PNG face + dos
+  hors écran), « Sauvegarder et partager » (lien `/studio?c=…`, réouverture à l'identique).
+- Rendu « réaliste » : couleur découpée par le masque (`destination-in`), plis et ombres en `multiply` par-dessus
+  couleur et designs, fond studio clair (le noir reste lisible).
+- Panier local étendu aux créations (clé `c:<uuid>`), migration du stockage local v0 → v1.
+- Back-office : **Studio — vêtements** (prix, couleurs, 4 emplacements de mockups avec téléversement, zones avec
+  aperçu sur le mockup) et **Studio — designs** (PNG, étiquettes, premium, statut, zones compatibles par vêtement).
+- Vérifié dans un vrai navigateur (Edge piloté par Playwright) : rendu, glisser borné, devis 23 000 F CFA attendu,
+  création 201 avec aperçus, panier, lien de partage rouvert à l'identique, mobile 390 px, aucune erreur console.
+
+### Écarts et précisions du Sprint 2
+| Sujet | Décision | Raison |
+| --- | --- | --- |
+| Placement | Repère relatif à la zone : design « contenu » à l'échelle 1, `scale` ∈ [0,05 ; 1], décalage du centre, rotation ±180° | Contrainte RG-03 vérifiable à l'identique des deux côtés |
+| Réponse `POST /customizations` | Création complète (id, shareToken, placements, aperçus, prix…) | Sur-ensemble du contrat (id, shareToken, price) |
+| Zones qui se chevauchent | Autorisées (ex. poitrine et cœur sur le T-shirt) | Choix laissé à l'admin ; à interdire si le client le souhaite |
+| Mockups de démo | Générés (mannequin stylisé), clairement provisoires | Aucun mockup photo fourni ; remplaçables en back-office |
+| Migrations de démo | Versions décimales (`V4_1`) | Ne jamais occuper un numéro entier nécessaire au schéma |
+| Proxy de dev | `VITE_API_PROXY` surcharge la cible `/api` (défaut `http://localhost:8080`) | Lancer une seconde API sur un autre port |
 
 ## Sprint 1 — fait
 
