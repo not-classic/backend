@@ -31,7 +31,8 @@ public class AppUser extends BaseEntity {
     @Column(nullable = false, length = 254)
     private String email;
 
-    @Column(name = "password_hash", nullable = false, length = 100)
+    /** Null pour un compte créé par Google / Apple (aucun mot de passe connu). */
+    @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
     @Column(name = "first_name", length = 100)

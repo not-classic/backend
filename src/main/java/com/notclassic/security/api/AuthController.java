@@ -8,7 +8,14 @@ import com.notclassic.security.application.AuthService;
 import com.notclassic.security.application.AuthService.RegisterCommand;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.notclassic.security.config.OAuthProperties;
+import com.notclassic.security.domain.UserIdentity.Provider;
+import com.notclassic.shared.api.ApiException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +32,41 @@ public class AuthController {
 
     private final AuthService authService;
     private final UserMapper userMapper;
+    private final OAuthProperties oauth;
+
+    public record OAuthLoginRequest(
+            @NotBlank @Size(max = 8192) String idToken,
+            @Size(max = 128) String nonce,
+            @Size(max = 100) String firstName,
+            @Size(max = 100) String lastName
+    ) {
+    }
+
+    public record ProviderConfig(String clientId, String redirectUri) {
+    }
+
+    public record Providers(ProviderConfig google, ProviderConfig apple) {
+    }
+
+    @Operation(summary = "Sign-in providers enabled on this server (public client identifiers only)")
+    @GetMapping("/providers")
+    public Providers providers() {
+        return new Providers(
+                oauth.googleEnabled() ? new ProviderConfig(oauth.googleClientId(), null) : null,
+                oauth.appleEnabled() ? new ProviderConfig(oauth.appleClientId(), oauth.appleRedirectUri()) : null);
+    }
+
+    @Operation(summary = "Passwordless sign-in with a Google or Apple ID token (account created on first sign-in)")
+    @PostMapping("/oauth/{provider}")
+    public AuthResponse oauth(@PathVariable String provider, @Valid @RequestBody OAuthLoginRequest request) {
+        Provider p = switch (provider) {
+            case "google" -> Provider.GOOGLE;
+            case "apple" -> Provider.APPLE;
+            default -> throw ApiException.notFound("auth.unknown-provider", "Unknown sign-in provider.");
+        };
+        return userMapper.toResponse(authService.loginWithProvider(p, request.idToken(), request.nonce(),
+                request.firstName(), request.lastName()));
+    }
 
     @Operation(summary = "Create a customer account")
     @PostMapping("/register")

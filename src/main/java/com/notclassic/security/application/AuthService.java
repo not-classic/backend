@@ -1,9 +1,13 @@
 package com.notclassic.security.application;
 
 import com.notclassic.security.domain.AppUser;
+import com.notclassic.security.application.IdTokenVerifier.VerifiedIdentity;
 import com.notclassic.security.domain.RefreshToken;
+import com.notclassic.security.domain.UserIdentity;
+import com.notclassic.security.domain.UserIdentity.Provider;
 import com.notclassic.security.infrastructure.AppUserRepository;
 import com.notclassic.security.infrastructure.RefreshTokenRepository;
+import com.notclassic.security.infrastructure.UserIdentityRepository;
 import com.notclassic.shared.api.ApiException;
 import com.notclassic.shared.config.AppProperties;
 import com.notclassic.shared.crypto.TokenGenerator;
@@ -26,6 +30,8 @@ import java.time.Instant;
 public class AuthService {
 
     private final AppUserRepository users;
+    private final UserIdentityRepository identities;
+    private final IdTokenVerifier idTokenVerifier;
     private final RefreshTokenRepository refreshTokens;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -35,12 +41,16 @@ public class AuthService {
     private final String dummyHash;
 
     public AuthService(AppUserRepository users,
+                       UserIdentityRepository identities,
+                       IdTokenVerifier idTokenVerifier,
                        RefreshTokenRepository refreshTokens,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        AppProperties properties,
                        Clock clock) {
         this.users = users;
+        this.identities = identities;
+        this.idTokenVerifier = idTokenVerifier;
         this.refreshTokens = refreshTokens;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -70,13 +80,62 @@ public class AuthService {
     @Transactional
     public AuthResult login(String email, String password) {
         AppUser user = users.findByEmailIgnoreCase(AppUser.normalizeEmail(email)).orElse(null);
-        String hash = user == null ? dummyHash : user.getPasswordHash();
+        // Compte sans mot de passe (Google / Apple) ou inconnu : même coût de calcul, même réponse
+        String hash = user == null || user.getPasswordHash() == null ? dummyHash : user.getPasswordHash();
         boolean matches = passwordEncoder.matches(password, hash);
-        if (user == null || !matches || !user.canLogIn()) {
+        if (user == null || user.getPasswordHash() == null || !matches || !user.canLogIn()) {
             throw ApiException.unauthorized("auth.invalid-credentials", "Invalid e-mail or password.");
         }
         user.setLastLoginAt(clock.instant());
         return issueTokens(user);
+    }
+
+    /**
+     * Connexion rapide Google / Apple : jeton d'identité vérifié → compte existant (même fournisseur et « sub »),
+     * sinon rattachement au compte de même e-mail vérifié, sinon création d'un compte client sans mot de passe.
+     */
+    @Transactional
+    public AuthResult loginWithProvider(Provider provider, String idToken, String nonce, String firstName, String lastName) {
+        VerifiedIdentity id;
+        try {
+            id = idTokenVerifier.verify(provider, idToken, nonce);
+        } catch (IdTokenVerifier.InvalidIdTokenException e) {
+            log.info("Rejected {} sign-in: {}", provider, e.getMessage());
+            throw ApiException.unauthorized("auth.invalid-id-token", "The " + provider.name().toLowerCase() + " sign-in could not be verified.");
+        }
+        Instant now = clock.instant();
+        UserIdentity identity = identities.findByProviderAndSubject(provider, id.subject()).orElse(null);
+        AppUser user;
+        if (identity != null) {
+            user = identity.getUser();
+        } else {
+            if (id.email() == null || !id.emailVerified()) {
+                throw ApiException.unauthorized("auth.email-not-verified", "The provider did not return a verified e-mail.");
+            }
+            AppUser existing = users.findByEmailIgnoreCase(AppUser.normalizeEmail(id.email())).orElse(null);
+            // Jamais de rattachement automatique d'un compte du back-office : son accès exige le mot de passe
+            if (existing != null && existing.getRole() != com.notclassic.security.domain.Role.CUSTOMER) {
+                throw ApiException.unauthorized("auth.staff-password-required", "Staff accounts must sign in with their password.");
+            }
+            user = java.util.Optional.ofNullable(existing).orElseGet(() -> {
+                AppUser created = AppUser.newCustomer(id.email(), null);
+                created.setFirstName(firstNonBlank(id.givenName(), firstName));
+                created.setLastName(firstNonBlank(id.familyName(), lastName));
+                return users.save(created);
+            });
+            identity = identities.save(new UserIdentity(user, provider, id.subject(), id.email()));
+        }
+        if (!user.canLogIn()) {
+            throw ApiException.unauthorized("auth.account-disabled", "This account is disabled.");
+        }
+        identity.touch(now);
+        user.setLastLoginAt(now);
+        return issueTokens(user);
+    }
+
+    private static String firstNonBlank(String a, String b) {
+        String value = a != null && !a.isBlank() ? a : b;
+        return value == null || value.isBlank() ? null : value.trim().substring(0, Math.min(100, value.trim().length()));
     }
 
     @Transactional(noRollbackFor = ApiException.class)

@@ -92,6 +92,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Vérification des jetons d'identité Google / Apple (JWKS, signatures RS256) -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
+
         <!-- Rate limiting (/auth/**, /webhooks/**) -->
         <dependency>
             <groupId>com.bucket4j</groupId>
