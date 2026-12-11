@@ -11,7 +11,7 @@ spring:
     # Environnement de validation : ajouter « ,classpath:db/demo » pour charger la vitrine de démonstration
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
   mail:
-    # Sans fournisseur SMTP, les e-mails restent en attente en base et l'API fonctionne normalement
+    # Repli SMTP, utilisé seulement si GMAIL_REFRESH_TOKEN est absent. Sans l'un ni l'autre, les e-mails restent en attente
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}

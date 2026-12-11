@@ -56,9 +56,12 @@ services:
         value: https://not-classic.vercel.app
       - key: CORS_ALLOWED_ORIGINS
         value: https://not-classic.vercel.app
+      # E-mails par l'API Gmail : valeurs produites par scripts/gmail-authorize.mjs, à coller dans Render (Environment)
       - key: MAIL_FROM
-        value: NOT CLASSIC <no-reply@notclassic.bf>
-      # E-mails : MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD à ajouter dans Render. L'offre gratuite bloque les ports
-      # 25, 465 et 587 : utiliser un fournisseur qui accepte le port 2525.
-      - key: MAIL_PORT
-        value: "2525"
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
