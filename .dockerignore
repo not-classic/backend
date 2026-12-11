@@ -1,0 +1,3 @@
+# Seul le .jar testé entre dans le contexte : ni code, ni .env, ni historique
+*
+!target/notclassic-api-*.jar

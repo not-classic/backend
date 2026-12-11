@@ -1,0 +1,180 @@
+# Pipeline CI/CD de l'API
+#   qualité ─┐
+#            ├─► image Docker (démarrée, testée, analysée, publiée) ─► déploiement Render ─► vérification ─► retour arrière si échec
+#   tests  ──┘
+# Pull request : tout sauf la publication et le déploiement. Fusion dans main : mise en production.
+name: Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Une PR mise à jour annule l'exécution précédente ; un déploiement en cours n'est jamais interrompu
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  quality:
+    name: Qualité et secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Aucun secret dans le code ni dans l'historique (gitleaks)
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+      - name: Dockerfile (hadolint)
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+        with:
+          dockerfile: Dockerfile
+      - name: Pipelines (actionlint)
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
+      - name: Infrastructure (schéma officiel Render)
+        run: pipx run check-jsonschema==0.40.0 --schemafile https://render.com/schema/render.yaml.json render.yaml
+
+  test:
+    name: Tests unitaires et d'intégration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # Tests d'intégration sur un vrai PostgreSQL 16 (Testcontainers) ; seuil de couverture du domaine vérifié par JaCoCo
+      - run: ./mvnw -B -ntp verify
+      - name: Résumé
+        if: always()
+        run: |
+          {
+            echo "### Tests"
+            echo "| Type | Exécutés | Échecs | Ignorés |"
+            echo "| --- | --- | --- | --- |"
+            for kind in surefire failsafe; do
+              cat target/$kind-reports/TEST-*.xml 2>/dev/null | grep -oE '<testsuite [^>]*>' | awk -v k="$kind" '
+                { match($0,/ tests="[0-9]+"/);    t+=substr($0,RSTART+8,RLENGTH-9)
+                  match($0,/ failures="[0-9]+"/); f+=substr($0,RSTART+11,RLENGTH-12)
+                  match($0,/ errors="[0-9]+"/);   f+=substr($0,RSTART+9,RLENGTH-10)
+                  match($0,/ skipped="[0-9]+"/);  s+=substr($0,RSTART+10,RLENGTH-11) }
+                END { printf "| %s | %d | %d | %d |\n", (k=="surefire"?"Unitaires":"Intégration"), t, f, s }'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Rapports de tests et de couverture
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            target/surefire-reports
+            target/failsafe-reports
+            target/site/jacoco
+          retention-days: 14
+      # L'artefact testé est CELUI qui sera mis en image puis en production : il n'est jamais recompilé
+      - name: Artefact .jar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-jar
+          path: target/notclassic-api-*.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  image:
+    name: Image Docker
+    needs: [quality, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-jar
+          path: target
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Construction
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: notclassic-api:candidate
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Démarrage réel avec PostgreSQL, 512 Mo, sans root
+        run: ./scripts/smoke-image.sh
+        env:
+          IMAGE: notclassic-api:candidate
+          APP_VERSION: ${{ github.sha }}
+      # Bloque sur toute faille élevée ou critique QUI DISPOSE d'un correctif
+      - name: Failles connues (Grype)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: notclassic-api:candidate
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table
+
+      - name: Connexion au registre GHCR
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publication (étiquette = commit)
+        id: push
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          build-args: APP_VERSION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=NOT CLASSIC API
+          cache-from: type=gha
+          sbom: true
+          provenance: mode=max
+      - name: Signature de provenance
+        if: github.ref == 'refs/heads/main'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+
+  deploy:
+    name: Déploiement en production
+    needs: image
+    if: github.ref == 'refs/heads/main' && vars.API_URL != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      version: ${{ github.sha }}
+    secrets: inherit

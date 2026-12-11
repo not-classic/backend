@@ -1,0 +1,32 @@
+# NOT CLASSIC — infrastructure de développement
+# Les médias (images, vidéos) sont stockés dans PostgreSQL : aucun service de stockage objet.
+# Usage : cp .env.example .env && docker compose up -d
+name: notclassic
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-notclassic}
+      POSTGRES_USER: ${POSTGRES_USER:-notclassic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-notclassic}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"   # 5433 côté hôte : évite le conflit avec un PostgreSQL local
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+volumes:
+  pgdata:

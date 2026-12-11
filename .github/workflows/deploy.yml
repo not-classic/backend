@@ -1,0 +1,43 @@
+# Déploie une version déjà publiée. Appelé par le pipeline, ou à la main pour un retour arrière :
+#   Actions > Déploiement > Run workflow > empreinte complète du commit à remettre en ligne
+name: Déploiement
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Commit à mettre en ligne (40 caractères)
+        required: true
+        type: string
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment:
+      name: production
+      url: ${{ vars.API_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Déployer, vérifier, revenir en arrière si nécessaire
+        run: ./scripts/deploy.sh
+        env:
+          VERSION: ${{ inputs.version }}
+          IMAGE: ghcr.io/${{ github.repository }}
+          API_URL: ${{ vars.API_URL }}
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}

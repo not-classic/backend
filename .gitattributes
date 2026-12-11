@@ -1,0 +1,11 @@
+# Fins de ligne normalisées (LF) quel que soit le poste ; scripts Windows en CRLF
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+mvnw text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.pdf binary

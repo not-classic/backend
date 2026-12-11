@@ -1,13 +1,18 @@
 # Profil prod : toutes les valeurs sensibles viennent de l'environnement (aucun défaut)
 spring:
   datasource:
-    url: ${DB_URL}
+    # DB_URL complet, ou DB_HOST / DB_PORT / DB_NAME (fournis par Render)
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
-      maximum-pool-size: 20
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+  flyway:
+    # Environnement de validation : ajouter « ,classpath:db/demo » pour charger la vitrine de démonstration
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
   mail:
-    host: ${MAIL_HOST}
+    # Sans fournisseur SMTP, les e-mails restent en attente en base et l'API fonctionne normalement
+    host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
@@ -16,11 +21,29 @@ spring:
       mail.smtp.starttls.enable: true
 
 server:
+  port: ${PORT:8080}
+  shutdown: graceful
   forward-headers-strategy: framework
 
 springdoc:
+  api-docs:
+    enabled: false
   swagger-ui:
     enabled: false
+
+management:
+  health:
+    mail:
+      enabled: false        # une panne SMTP ne doit pas faire redémarrer l'API
+  info:
+    env:
+      enabled: true
+
+# GET /actuator/info : version réellement en ligne, vérifiée par le pipeline après chaque déploiement
+info:
+  app:
+    name: notclassic-api
+    version: ${APP_VERSION:unknown}
 
 logging:
   level:
@@ -28,6 +51,9 @@ logging:
 
 notclassic:
   site-url: ${FRONTEND_URL}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
   mail:
     from: ${MAIL_FROM}
   tickets:

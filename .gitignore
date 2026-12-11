@@ -1,0 +1,17 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Construction
+target/
+.mvn/wrapper/maven-wrapper.jar
+*.log
+
+# Postes de travail
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+.claude/
