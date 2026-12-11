@@ -28,8 +28,8 @@ class DemoCatalogIT extends AbstractDemoIntegrationTest {
     void listsActiveProductsOnlyNewestFirst() throws Exception {
         mvc.perform(get("/api/v1/catalog/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.page.totalElements").value(7))
-                .andExpect(jsonPath("$.content[0].slug").value("coach-jacket-not-for-everyone"))
+                .andExpect(jsonPath("$.page.totalElements").value(15))
+                .andExpect(jsonPath("$.content[0].slug").value("foulard-bogolan-ocre"))
                 .andExpect(jsonPath("$.content[*].slug", not(hasItem("prototype-hoodie-rouge"))));
     }
 
@@ -47,13 +47,15 @@ class DemoCatalogIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.page.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].slug").value("essential-tee-noir"));
         mvc.perform(get("/api/v1/catalog/products").param("maxPrice", "20000").param("sort", "price,asc"))
-                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.totalElements").value(7))
                 .andExpect(jsonPath("$.content[*].price.amount", everyItem(org.hamcrest.Matchers.lessThanOrEqualTo(20000))));
         mvc.perform(get("/api/v1/catalog/products").param("sort", "price,desc").param("pageSize", "1"))
                 .andExpect(jsonPath("$.content[0].slug").value("coach-jacket-not-for-everyone"))
-                .andExpect(jsonPath("$.page.totalPages").value(7));
+                .andExpect(jsonPath("$.page.totalPages").value(15));
         mvc.perform(get("/api/v1/catalog/products").param("q", "hoodie"))
-                .andExpect(jsonPath("$.page.totalElements").value(1));
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+        mvc.perform(get("/api/v1/catalog/products").param("category", "casquettes").param("size", "UNIQUE"))
+                .andExpect(jsonPath("$.page.totalElements").value(3));
     }
 
     @Test
@@ -69,6 +71,7 @@ class DemoCatalogIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.variants[?(@.stockLevel == 'LOW_STOCK')].remaining").value(hasItem(1)))
                 .andExpect(jsonPath("$.sizeGuide.measurements.unit").value("cm"))
                 .andExpect(jsonPath("$.sizeGuide.note").value("Straight fit, tailored at the shoulders."))
+                .andExpect(jsonPath("$.composition").value("95% cotton, 5% elastane"))
                 .andExpect(jsonPath("$.fabricDetails", containsString("260 gsm")));
 
         mvc.perform(get("/api/v1/catalog/products/mindset-polo-blanc"))
@@ -87,15 +90,16 @@ class DemoCatalogIT extends AbstractDemoIntegrationTest {
     @Test
     void collectionsCategoriesAndFacets() throws Exception {
         mvc.perform(get("/api/v1/catalog/categories"))
-                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$.length()").value(6))
                 .andExpect(jsonPath("$[0].slug").value("t-shirts"));
         mvc.perform(get("/api/v1/catalog/collections/mindset-drop-01").header(HttpHeaders.ACCEPT_LANGUAGE, "en"))
                 .andExpect(jsonPath("$.collection.description").value("The first capsule. Basics that are anything but basic."))
                 .andExpect(jsonPath("$.products[0].slug").value("mindset-polo-blanc"))
-                .andExpect(jsonPath("$.products.length()").value(5));
+                .andExpect(jsonPath("$.products.length()").value(10));
         mvc.perform(get("/api/v1/catalog/facets"))
-                .andExpect(jsonPath("$.colors.length()").value(6))
-                .andExpect(jsonPath("$.sizes[0].label").value("XS"));
+                .andExpect(jsonPath("$.colors.length()").value(10))
+                .andExpect(jsonPath("$.sizes[0].label").value("UNIQUE"))
+                .andExpect(jsonPath("$.sizes[1].label").value("XS"));
     }
 
     @Test
@@ -106,12 +110,17 @@ class DemoCatalogIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.hero.mediaUrl").value("/brand/hero.webp"))
                 .andExpect(jsonPath("$.collections.length()").value(3))
                 .andExpect(jsonPath("$.exclusives[*].exclusive", everyItem(org.hamcrest.Matchers.is(true))))
-                .andExpect(jsonPath("$.exclusives.length()").value(3))
-                .andExpect(jsonPath("$.latest.length()").value(7))
+                .andExpect(jsonPath("$.exclusives.length()").value(8))
+                .andExpect(jsonPath("$.latest.length()").value(8))
                 .andExpect(jsonPath("$.philosophy.body", containsString("mindset")));
         mvc.perform(get("/api/v1/content/mindset"))
                 .andExpect(jsonPath("$.blocks[0].type").value("HERO"))
-                .andExpect(jsonPath("$.blocks[1].attribution").value("Malick, fondateur"));
+                .andExpect(jsonPath("$.blocks[1].attribution").value("Malick Zan"));
+        // V12 : coordonnées de la page CONTACT, publiques et modifiables en back-office
+        mvc.perform(get("/api/v1/content/settings"))
+                .andExpect(jsonPath("$['contact.name']").value("Malick Zan"))
+                .andExpect(jsonPath("$['contact.phone']").value("+226 64 28 72 23"))
+                .andExpect(jsonPath("$['contact.areas']").value("Ouaga 2000,Zone 1"));
     }
 
     @Test

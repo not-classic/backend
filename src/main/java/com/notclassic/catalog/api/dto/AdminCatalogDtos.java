@@ -32,7 +32,7 @@ public final class AdminCatalogDtos {
             @Pattern(regexp = Slugs.REGEX) @Size(max = 160) String slug,
             @NotNull @LocalizedTextRequired(maxLength = 160) Map<String, String> name,
             @LocalizedTextRequired Map<String, String> description,
-            @Size(max = 500) String composition,
+            @LocalizedTextRequired(maxLength = 500) Map<String, String> composition,
             @LocalizedTextRequired Map<String, String> fabricDetails,
             @NotNull @PositiveOrZero Long basePrice,
             @Pattern(regexp = "^(XOF|EUR)$") String currency,
@@ -52,7 +52,7 @@ public final class AdminCatalogDtos {
     }
 
     public record ProductResponse(Long id, String slug, Map<String, String> name, Map<String, String> description,
-                                  String composition, Map<String, String> fabricDetails, MoneyDto basePrice,
+                                  Map<String, String> composition, Map<String, String> fabricDetails, MoneyDto basePrice,
                                   String status, boolean exclusive, Long categoryId, Long garmentTypeId,
                                   List<Long> collectionIds, List<VariantResponse> variants,
                                   List<MediaResponse> media, Instant publishedAt, Instant createdAt,

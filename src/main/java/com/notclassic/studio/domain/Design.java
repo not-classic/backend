@@ -23,6 +23,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /** Design de la bibliothèque NOT CLASSIC (EF-17), plaçable uniquement sur ses zones compatibles (RG-03). */
@@ -38,8 +39,10 @@ public class Design extends BaseEntity {
     @Setter(AccessLevel.NONE)
     private Long id;
 
-    @Column(nullable = false, length = 120)
-    private String name;
+    /** Nom traduisible {"fr", "en"} (V12). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false)
+    private Map<String, String> name;
 
     @Column(name = "file_url", nullable = false)
     private String fileUrl;

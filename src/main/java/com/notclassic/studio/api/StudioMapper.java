@@ -32,7 +32,7 @@ public interface StudioMapper {
     @Mapping(target = "tags", expression = "java(java.util.List.of(design.getTags()))")
     @Mapping(target = "extraPrice", expression = "java(money(design.surcharge()))")
     @Mapping(target = "zoneIds", expression = "java(design.getZones().stream().map(z -> z.getId()).sorted().toList())")
-    DesignDto toDto(Design design);
+    DesignDto toDto(Design design, @Context Locale locale);
 
     @Mapping(target = "designId", source = "design.id")
     @Mapping(target = "zoneCode", source = "zone.code")

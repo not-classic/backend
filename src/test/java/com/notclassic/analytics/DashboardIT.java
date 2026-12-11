@@ -65,7 +65,7 @@ class DashboardIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.topProducts").isNotEmpty())
                 .andExpect(jsonPath("$.topDesigns").isNotEmpty())
                 .andExpect(jsonPath("$.recentCreations[0].previewUrl").value(org.hamcrest.Matchers.startsWith("/")))
-                .andExpect(jsonPath("$.catalog.activeProducts").value(7))
+                .andExpect(jsonPath("$.catalog.activeProducts").value(15))
                 .andExpect(jsonPath("$.catalog.designs").value(7))
                 .andExpect(jsonPath("$.stockAlerts[0].available").value(0))
                 .andExpect(jsonPath("$.events.upcoming").value(greaterThanOrEqualTo(2)))

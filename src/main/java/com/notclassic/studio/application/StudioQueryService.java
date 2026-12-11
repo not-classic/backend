@@ -83,9 +83,9 @@ public class StudioQueryService {
     }
 
     /** Bibliothèque de designs (EF-17), filtrable par code de zone, type de vêtement et étiquette. */
-    public List<DesignDto> designs(String zoneCode, Long garmentTypeId, String tag) {
+    public List<DesignDto> designs(String zoneCode, Long garmentTypeId, String tag, Locale locale) {
         return designs.findLibrary(blankToNull(zoneCode), garmentTypeId, blankToNull(tag)).stream()
-                .map(mapper::toDto).toList();
+                .map(d -> mapper.toDto(d, locale)).toList();
     }
 
     private static String blankToNull(String value) {

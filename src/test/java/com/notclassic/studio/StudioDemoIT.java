@@ -84,7 +84,7 @@ class StudioDemoIT extends AbstractDemoIntegrationTest {
                 .andExpect(jsonPath("$.zones[0].code").value("CHEST_CENTER"))
                 .andExpect(jsonPath("$.zones[0].name").value("Chest"))
                 .andExpect(jsonPath("$.mockups", hasSize(4)))
-                .andExpect(jsonPath("$.mockups[0].maskUrl").value(matchesPattern("/demo/studio/mockups/tshirt-.*-mask\\.png")))
+                .andExpect(jsonPath("$.mockups[0].maskUrl").value(matchesPattern("/demo/studio/mannequins/tshirt-[mf]-(front|back)-mask\\.webp")))
                 .andExpect(jsonPath("$.colors[*].code", containsInAnyOrder("BLACK", "WHITE", "RED", "GREY")))
                 .andExpect(jsonPath("$.sizes[*].label", containsInAnyOrder("XS", "S", "M", "L", "XL", "XXL")))
                 .andExpect(jsonPath("$.sizeGuide.measurements.unit").value("cm"));
@@ -99,6 +99,8 @@ class StudioDemoIT extends AbstractDemoIntegrationTest {
         mvc.perform(get("/api/v1/designs")).andExpect(jsonPath("$", hasSize(7)));
         mvc.perform(get("/api/v1/designs").param("zone", "SLEEVE_LEFT"))
                 .andExpect(jsonPath("$[*].name", containsInAnyOrder("Symbole", "Mindset")));
+        mvc.perform(get("/api/v1/designs").param("zone", "SLEEVE_LEFT").header(HttpHeaders.ACCEPT_LANGUAGE, "en"))
+                .andExpect(jsonPath("$[*].name", containsInAnyOrder("Symbol", "Mindset")));
         mvc.perform(get("/api/v1/designs").param("tag", "logo")).andExpect(jsonPath("$", hasSize(2)));
         // Le polo n'a pas de zone « poitrine » (patte de boutonnage)
         mvc.perform(get("/api/v1/designs").param("zone", "CHEST_CENTER").param("garmentTypeId", String.valueOf(polo)))

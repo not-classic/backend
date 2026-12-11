@@ -108,7 +108,7 @@ public class CatalogQueryService {
                 p.getId(), p.getSlug(),
                 LocalizedText.resolve(p.getName(), locale),
                 LocalizedText.resolve(p.getDescription(), locale),
-                p.getComposition(),
+                LocalizedText.resolve(p.getComposition(), locale),
                 LocalizedText.resolve(p.getFabricDetails(), locale),
                 MoneyDto.from(p.basePrice()),
                 mapper.toDto(p.getCategory(), locale),

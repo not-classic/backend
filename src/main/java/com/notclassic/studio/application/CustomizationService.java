@@ -139,7 +139,7 @@ public class CustomizationService {
             }
             if (!design.isCompatibleWith(zone)) {
                 throw invalid("studio.design-zone-incompatible",
-                        "Design " + design.getName() + " cannot be placed on " + zone.getCode() + ".");
+                        "Design " + LocalizedText.resolve(design.getName(), Locale.FRENCH) + " cannot be placed on " + zone.getCode() + ".");
             }
             double zoneAspect = zoneAspect(zone, g.id(), mannequin);
             if (!PlacementBounds.fitsInZone(design.aspectRatio(), zoneAspect, p.scale(), p.offsetX(), p.offsetY(), p.rotation())) {

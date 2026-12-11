@@ -52,7 +52,8 @@ public class Product extends BaseEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     private Map<String, String> description;
 
-    private String composition;
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Map<String, String> composition;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "fabric_details")

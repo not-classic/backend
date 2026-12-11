@@ -23,7 +23,7 @@ class StudioPricingTest {
     static Design design(long id, boolean premium, long extra) {
         Design d = new Design();
         ReflectionTestUtils.setField(d, "id", id);
-        d.setName("D" + id);
+        d.setName(java.util.Map.of("fr", "D" + id));
         d.setPremium(premium);
         d.setExtraPriceMinor(extra);
         return d;

@@ -54,7 +54,7 @@ public class StudioController {
     public List<DesignDto> designs(@RequestParam(required = false) String zone,
                                    @RequestParam(required = false) Long garmentTypeId,
                                    @RequestParam(required = false) String tag) {
-        return studio.designs(zone, garmentTypeId, tag);
+        return studio.designs(zone, garmentTypeId, tag, LocaleContextHolder.getLocale());
     }
 
     @Operation(summary = "Server-side price of a configuration (validated)")

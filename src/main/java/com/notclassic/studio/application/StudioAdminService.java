@@ -215,7 +215,7 @@ public class StudioAdminService {
         if (req.status() == DesignStatus.ACTIVE && (req.zoneIds() == null || req.zoneIds().isEmpty())) {
             throw ApiException.unprocessable("studio.design-without-zone", "An active design needs at least one compatible zone.");
         }
-        design.setName(req.name().trim());
+        design.setName(req.name());
         design.setFileUrl(req.fileUrl());
         design.setThumbnailUrl(req.thumbnailUrl() == null || req.thumbnailUrl().isBlank() ? req.fileUrl() : req.thumbnailUrl());
         design.setTags(req.tags() == null ? new String[0]

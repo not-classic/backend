@@ -221,7 +221,7 @@ class AdminCatalogIT extends AbstractIntegrationTest {
     private String productJson(String slug, long price) {
         return """
                 {%s"name":{"fr":"Polo test %s","en":"Polo test EN"},"description":{"fr":"Desc"},
-                 "composition":"100 %% coton","basePrice":%d,"exclusive":false,
+                 "composition":{"fr":"100 %% coton","en":"100%% cotton"},"basePrice":%d,"exclusive":false,
                  "categoryId":%d,"garmentTypeId":%d}
                 """.formatted(slug == null ? "" : "\"slug\":\"" + slug + "\",", suffix, price, categoryId, garmentTypeId);
     }

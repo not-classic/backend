@@ -118,7 +118,7 @@ class AdminStudioIT extends AbstractIntegrationTest {
 
     private static String design(String status, String zoneIds) {
         return """
-                {"name":"Logo test","fileUrl":"/d/logo.png","tags":["logo","noir","logo"],"premium":false,
+                {"name":{"fr":"Logo test","en":"Test logo"},"fileUrl":"/d/logo.png","tags":["logo","noir","logo"],"premium":false,
                  "status":"%s","widthPx":1101,"heightPx":659,"zoneIds":%s}""".formatted(status, zoneIds);
     }
 

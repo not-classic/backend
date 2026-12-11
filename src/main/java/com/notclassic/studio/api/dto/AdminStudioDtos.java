@@ -74,7 +74,7 @@ public final class AdminStudioDtos {
     }
 
     public record DesignRequest(
-            @NotBlank @Size(max = 120) String name,
+            @NotNull @LocalizedTextRequired(maxLength = 120) Map<String, String> name,
             @NotBlank @Size(max = 2048) String fileUrl,
             @Size(max = 2048) String thumbnailUrl,
             @Size(max = 20) List<@Pattern(regexp = "^[a-z0-9-]{1,30}$") String> tags,
@@ -87,7 +87,7 @@ public final class AdminStudioDtos {
     ) {
     }
 
-    public record DesignResponse(Long id, String name, String fileUrl, String thumbnailUrl, List<String> tags,
+    public record DesignResponse(Long id, Map<String, String> name, String fileUrl, String thumbnailUrl, List<String> tags,
                                  boolean premium, MoneyDto extraPrice, String status, Integer widthPx,
                                  Integer heightPx, List<Long> zoneIds, Instant updatedAt) {
     }

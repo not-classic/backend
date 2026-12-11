@@ -151,11 +151,11 @@ public class DashboardService {
 
     private List<LabelValue> topDesigns(LocalDate from, LocalDate to) {
         return labelValues("""
-                select d.name as label, count(*) as value
+                select coalesce(d.name ->> 'fr', d.name ->> 'en') as label, count(*) as value
                 from design_placement p join design d on d.id = p.design_id
                 join customization c on c.id = p.customization_id
                 where c.created_at >= :from and c.created_at < :to
-                group by d.name order by value desc, label limit 8
+                group by label order by value desc, label limit 8
                 """, range(from, to));
     }
 
