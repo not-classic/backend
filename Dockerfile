@@ -15,7 +15,7 @@ RUN jlink --output /jre --strip-debug --no-header-files --no-man-pages --compres
 COPY target/notclassic-api-*.jar app.jar
 RUN java -Djarmode=tools -jar app.jar extract --destination app
 
-FROM alpine:3.22
+FROM alpine:3.25
 # Paquets système non figés : chaque construction reprend les derniers correctifs de sécurité d'Alpine
 # hadolint ignore=DL3018
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata \
