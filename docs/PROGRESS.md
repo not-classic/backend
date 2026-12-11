@@ -2,6 +2,20 @@
 
 Dernière mise à jour : 9 décembre 2026.
 
+## Itération du 11 décembre 2026 — site bilingue en direct, loader réel, mannequins 3D, nouvelles pièces
+
+**Fait**
+- i18n : menu, slogans et EF-34 traduits ; bascule FR/EN sans rechargement ni squelette ; panier, erreurs API, titres et `<html lang>`.
+- `V12` : `product.composition` et `design.name` en jsonb ; réglages publics `contact.*`. `V12_1` (démo) : 8 produits, zones, calques 2D.
+- Loader (`index.html` + `app/loader.ts`) : étapes pondérées (code, polices, données, visuel), 4,5 s maximum ; animations d'entrée
+  synchronisées avec son ouverture ; préchargement des pages au survol et au repos (`app/pages.ts`).
+- Studio : mannequins 3D homme / femme (t-shirt, polo, hoodie), angles, plan en pied, design déplaçable sur le vêtement.
+- Accueil : fenêtre qui s'ouvre au scroll, panneaux empilés, mannequin piloté par le scroll. Pages MENTALITÉ et CONTACT complètes.
+- Corrigés au passage : défilement horizontal des pièces exclusives (jamais actif), fond du menu mobile, badges sur photo claire.
+
+**À confirmer par le client** : noms, prix, stocks et composition des nouvelles pièces ; photos en plus haute définition pour le
+blouson et les hoodies (recadrages de 370 à 560 px de large).
+
 ## Sprint en cours
 
 **Sprint 3 — Panier, checkout, paiement : fait avec le prestataire simulé.** Reste au Sprint 3 : passerelles réelles
