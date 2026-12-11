@@ -19,6 +19,23 @@
 
 Si Render attribue une autre adresse que `notclassic-api.onrender.com`, la reporter dans `vercel.json` (frontend) et `API_URL`.
 
+## E-mails avec Gmail
+
+L'API envoie ses e-mails par l'API Gmail (HTTPS) : les ports SMTP sont bloqués sur l'offre gratuite de Render.
+
+1. [Google Cloud](https://console.cloud.google.com/projectcreate), connecté avec le **compte Gmail de la boutique** : créer un projet.
+2. Activer l'[API Gmail](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
+3. [Google Auth Platform](https://console.cloud.google.com/auth/overview) : nom « NOT CLASSIC », audience **External**. Puis
+   Audience > **Publish app** : en mode « Testing », l'autorisation expire au bout de 7 jours.
+4. Clients > Create client > **Desktop app** > Download JSON.
+5. `node scripts/gmail-authorize.mjs` : se connecter, accepter l'envoi d'e-mails (Google prévient que l'application n'est pas
+   vérifiée, ce qui est normal pour un usage interne). Un e-mail de test arrive dans la boîte.
+6. Render > `notclassic-api` > Environment > Add from .env : coller `.env.gmail`, enregistrer et déployer, puis supprimer le fichier.
+
+Alertes « nouvelle commande » : envoyées à `ADMIN_EMAIL`, ou à l'adresse réglée dans Back-office > Paramètres >
+`admin.notification.email`. Limite d'un compte Gmail classique : environ 500 destinataires par jour. Un changement du mot de
+passe Google peut révoquer l'autorisation : relancer alors l'étape 5. Les e-mails en échec sont réessayés automatiquement.
+
 ## Stratégie de déploiement
 
 Render démarre la nouvelle version à côté de l'ancienne et ne bascule le trafic que lorsque `/actuator/health/readiness`
@@ -37,7 +54,7 @@ précédente (ajouter d'abord, supprimer dans une version ultérieure). Un retou
 
 - API mise en veille après 15 minutes sans visite ; réveil en une à deux minutes.
 - **Base supprimée 30 jours après sa création** (puis 14 jours de grâce), sans sauvegarde.
-- Ports SMTP 25, 465 et 587 bloqués : fournisseur d'e-mails acceptant le port 2525.
+- Ports SMTP 25, 465 et 587 bloqués : les e-mails passent par l'API Gmail.
 - Vercel gratuit est réservé à un usage non commercial.
 
 ## Passer en production réelle (avant la première vraie vente)
@@ -45,6 +62,6 @@ précédente (ajouter d'abord, supprimer dans une version ultérieure). Un retou
 1. `render.yaml` : offres payantes pour l'API et la base ; retirer `,classpath:db/demo` de `FLYWAY_LOCATIONS` ;
    `DB_POOL_SIZE` à 10. Créer une **nouvelle** base : les données de démonstration ne se retirent pas d'une base existante.
 2. Vercel : offre Pro.
-3. E-mails : `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` avec un domaine vérifié.
+3. E-mails : Gmail convient pour démarrer ; au-delà, un fournisseur spécialisé avec le domaine de la marque améliore la réception.
 4. Nom de domaine : l'ajouter dans Vercel, puis mettre à jour `FRONTEND_URL` et `CORS_ALLOWED_ORIGINS`.
 5. Sauvegardes : vérifier qu'une restauration fonctionne avant l'ouverture.

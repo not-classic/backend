@@ -93,6 +93,11 @@ notclassic:
   # E-mails transactionnels (SMTP : Mailpit en dev, voir spring.mail)
   mail:
     from: ${MAIL_FROM:NOT CLASSIC <no-reply@notclassic.local>}
+    # API Gmail (HTTPS) à la place du SMTP, dès que le jeton est défini. Obtenir les valeurs : scripts/gmail-authorize.mjs
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
   # Clé HMAC des QR codes des billets (obligatoire en prod : TICKET_SIGNING_SECRET)
   tickets:
     signing-secret: ${TICKET_SIGNING_SECRET:}
