@@ -1,0 +1,21 @@
+# Contrôle des secrets : règles par défaut de gitleaks, moins des valeurs factices identifiées une à une.
+# Ne jamais ajouter ici une vraie clé : la révoquer chez son fournisseur, puis la retirer du code.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Clés JWT factices des tests automatisés"
+condition = "AND"
+paths = ['''^src/test/java/com/notclassic/security/application/JwtServiceTest\.java$''', '''^src/main/resources/application-test\.yml$''']
+regexTarget = "line"
+regexes = ['''(?i)secret\s*[:=]''']
+
+[[allowlists]]
+description = "Valeurs jetables : construction de l'image et test de démarrage (« build-only… », « smoke-test-only… » en Base64)"
+regexTarget = "line"
+regexes = ['''JWT_SECRET=YnVpbGQtb25seS12YWx1ZS''', '''JWT_SECRET: c21va2UtdGVzdC1vbmx5LXZhbHVl''']
+
+[[allowlists]]
+description = "Alphabet servant à générer les jetons de partage, pas un jeton"
+regexTarget = "line"
+regexes = ['''TOKEN_ALPHABET\s*=''']
